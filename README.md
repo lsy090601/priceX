@@ -80,7 +80,7 @@ supabase/drafts/            # 실행 전 검토할 SQL 초안
 
 ## 자동 수집
 
-`.github/workflows/sync-prices.yml`은 한국 시간으로 매일 19시 17분에 신선식품을, 매월 15일 7시 17분에 참가격을 수집합니다. GitHub Actions에서 `produce`, `packaged`, `both`를 선택해 수동 실행할 수도 있습니다. 저장소 Actions Secrets에 다음 세 값을 등록합니다.
+`.github/workflows/sync-prices.yml`은 한국 시간으로 매일 19시 17분에 신선식품을, 매월 15일 7시 17분에 참가격을 수집합니다. GitHub Actions에서 `produce`, `packaged`, `both`를 선택해 수동 실행할 수도 있습니다. `check`는 가격을 저장하지 않고 앱과 서버의 DB 접근 및 참가격 명세를 확인합니다. 저장소 Actions Secrets에 다음 세 값을 등록합니다.
 
 - `DATA_GO_KR_SERVICE_KEY`
 - `SUPABASE_URL`
