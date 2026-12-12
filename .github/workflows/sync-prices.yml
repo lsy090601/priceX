@@ -4,7 +4,7 @@ on:
     inputs:
       source:
         type: choice
-        options: [both, produce, packaged, check, history, ai-test]
+        options: [both, produce, packaged, check, history, ai-test, produce-history]
         default: both
   schedule:
     - cron: '17 10 * * *' # 매일 한국 시간 19:17
@@ -18,6 +18,7 @@ jobs:
       matrix:
         source: >-
           ${{ fromJSON(
+            inputs.source == 'produce-history' && '["produce-history"]' ||
             inputs.source == 'ai-test' && '["ai-test"]' ||
             inputs.source == 'history' && '["history"]' ||
             inputs.source == 'check' && '["check"]' ||
@@ -35,6 +36,11 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -v
+      - name: Check daily retail history (read-only)
+        if: matrix.source == 'produce-history'
+        env:
+          DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+        run: python scripts/produce_history.py
       - name: Check sign-in, recovery and two live AI calls (manual)
         if: github.event_name == 'workflow_dispatch' && matrix.source == 'ai-test'
         env:
