@@ -23,8 +23,12 @@ import {
   pickItemsToAnalyze,
   type PlanLine,
   type PlanSource,
+  type PlanStoreType,
 } from "@/features/cart/plan";
-import { STORE_TYPES, type StoreType } from "@/features/product/store-type";
+import { STORE_TYPES } from "@/features/product/store-type";
+import { PlanAdvice } from "@/features/advice/plan-advice";
+
+const filters = [{ key: "any" as const, label: "전체" }, ...STORE_TYPES];
 
 const icons = {
   arrowDown: require("../../../assets/images/product/arrow-down.svg"),
@@ -46,7 +50,7 @@ export default function PlanScreen() {
     | { status: "error" }
     | { status: "ready"; sources: PlanSource[] }
   >({ status: "loading" });
-  const [storeType, setStoreType] = useState<StoreType>("mart");
+  const [storeType, setStoreType] = useState<PlanStoreType>("any");
   const [deciding, setDeciding] = useState(false);
 
   useEffect(() => {
@@ -97,6 +101,8 @@ export default function PlanScreen() {
     }
   };
 
+  const excluded = plan?.lines.filter(line => line.unitPrice === null).length ?? 0;
+  const empty = !plan || excluded === plan.lines.length;
   const hasProduce = plan?.lines.some((l) => l.status === "average");
 
   return (
@@ -117,23 +123,21 @@ export default function PlanScreen() {
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.intro}>
-              <Text style={styles.introTitle}>분석이 완료 되었어요!</Text>
+              <Text style={styles.introTitle}>판매점별 가격을 비교했어요</Text>
               <Text style={styles.introDesc}>
-                장바구니를 분석한 결과, 아래와 같이 구매하시면 가장 합리적인
-                조건으로 구매할 수 있어요.
+                상품별 최저가를 합산했어요. 여러 매장을 방문해야 할 수 있어요.
               </Text>
             </View>
 
             <View style={styles.summary}>
-              <Text style={styles.summaryTitle}>예상 총 지출 금액</Text>
+              <Text style={styles.summaryTitle}>{excluded ? "가격 확인 품목 소계" : "예상 총 지출 금액"}</Text>
+              {excluded > 0 && <Text style={styles.introDesc}>{excluded}개 품목은 가격이 없어 합계와 체크리스트에서 제외돼요.</Text>}
               <View style={styles.summaryBody}>
                 <View style={styles.amountRow}>
-                  <Text style={styles.total}>{won(plan.total)}</Text>
-                  <Text style={styles.baseline}>
-                    기존 예상 {won(plan.baseline)}
-                  </Text>
+                  <Text style={styles.total}>{empty ? "가격 정보 없음" : won(plan.total)}</Text>
+                  {!empty && <Text style={styles.baseline}>평균가 합계 {won(plan.baseline)}</Text>}
                 </View>
-                {plan.savings > 0 ? (
+                {empty ? null : plan.savings > 0 ? (
                   <View style={styles.saveRow}>
                     <Image
                       source={icons.arrowDown}
@@ -145,14 +149,14 @@ export default function PlanScreen() {
                     </Text>
                   </View>
                 ) : (
-                  <Text style={styles.baseline}>평균 가격과 비슷해요</Text>
+                  <Text style={styles.baseline}>{plan.total > plan.baseline ? `평균보다 ${won(plan.total - plan.baseline)} 비싸요` : "평균 가격과 같아요"}</Text>
                 )}
               </View>
             </View>
 
             <Text style={styles.sectionTitle}>추천 구매 조합</Text>
             <View style={styles.chips}>
-              {STORE_TYPES.map((type) => {
+              {filters.map((type) => {
                 const selected = type.key === storeType;
                 return (
                   <Pressable
@@ -174,6 +178,7 @@ export default function PlanScreen() {
               })}
             </View>
 
+            {!empty && <PlanAdvice key={storeType} plan={plan} />}
             <View style={styles.lines}>
               {plan.lines.map((line) => (
                 <LineRow
@@ -201,9 +206,9 @@ export default function PlanScreen() {
               <Text style={styles.buttonText}>다시하기</Text>
             </Pressable>
             <Pressable
-              style={[styles.button, styles.buttonGreen, deciding && styles.buttonBusy]}
+              style={[styles.button, styles.buttonGreen, (deciding || empty) && styles.buttonBusy]}
               onPress={decide}
-              disabled={deciding}
+              disabled={deciding || empty}
               accessibilityRole="button"
             >
               <Text style={styles.buttonText}>결정하기</Text>
@@ -227,7 +232,7 @@ function LineRow({ line, onPress }: { line: PlanLine; onPress: () => void }) {
 
   let detail: React.ReactNode = null;
   if (line.unitPrice !== null && line.averagePrice !== null) {
-    const diff = line.averagePrice - line.unitPrice;
+    const diff = (line.averagePrice - line.unitPrice) * line.quantity;
     if (line.status === "average") {
       detail = <Text style={styles.muted}>평균 가격 기준</Text>;
     } else if (diff > 0) {
@@ -276,9 +281,10 @@ function LineRow({ line, onPress }: { line: PlanLine; onPress: () => void }) {
           {title}
         </Text>
         {line.unitPrice !== null && (
-          <Text style={styles.linePrice}>{won(line.unitPrice)}</Text>
+          <Text style={styles.linePrice}>{won(line.unitPrice * line.quantity)}</Text>
         )}
         {detail}
+        {line.inspectedAt && <Text style={styles.muted}>{line.inspectedAt} 기준</Text>}
       </View>
       {pressable && (
         <Image

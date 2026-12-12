@@ -63,6 +63,8 @@ export default function HomeScreen() {
     ? "장바구니에 상품을 담으면 최적 구매 조합을 알려드려요"
     : cart.itemCount === 0
       ? "장바구니에 상품을 담으면 최적 구매 조합을 알려드려요"
+      : cart.excluded > 0
+        ? cart.excluded === cart.itemCount ? "가격을 확인할 수 없어요" : `소계 ${won(cart.total)} · ${cart.excluded}개 품목 제외`
       : cart.savings > 0
         ? `예상 지출 ${won(cart.total)}, 최대 ${won(cart.savings)} 절약 가능`
         : `예상 지출 ${won(cart.total)}`;
@@ -119,7 +121,7 @@ export default function HomeScreen() {
             </Pressable>
           </View>
           <Text style={styles.sectionDesc}>
-            오늘의 인기 식자재 가격을 비교해보세요
+            최근 조사한 식자재 가격과 1주 전 가격을 비교해 보세요
           </Text>
         </View>
 
@@ -148,6 +150,7 @@ export default function HomeScreen() {
               <View style={styles.priceInfo}>
                 <View style={styles.nameBlock}>
                   <Text style={styles.itemName}>{item.name}</Text>
+                  <Text style={styles.avg}>{item.inspectedAt} 기준</Text>
                   <View style={styles.priceRow}>
                     <Text style={styles.itemPrice}>{won(item.price)}</Text>
                     <Text style={styles.avg}>{item.unitLabel} 평균</Text>
@@ -171,12 +174,18 @@ export default function HomeScreen() {
                       </Text>
                     </>
                   ) : (
-                    <Text style={styles.avg}>변동 없음</Text>
+                    <Text style={styles.avg}>{item.changePct === null ? "비교 자료 없음" : "변동 없음"}</Text>
                   )}
                 </View>
               </View>
             </Pressable>
           ))}
+          {today?.length === 0 && (
+            <Pressable style={styles.priceCard} onPress={() => router.push("/search")}>
+              <Text style={styles.itemName}>최근 가격을 불러오지 못했어요.</Text>
+              <Text style={styles.avg}>상품 검색에서 지난 조사 가격 확인하기 →</Text>
+            </Pressable>
+          )}
           {today === null && (
             <View style={styles.cardLoading}>
               <ActivityIndicator color={Colors.primary} />

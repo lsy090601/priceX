@@ -1,4 +1,5 @@
 import type { ProductKind } from "@/features/product/product-service";
+import { forecastProduce, koreanDate } from "@/features/forecast/produce-forecast";
 import { requireSupabase } from "@/lib/supabase/client";
 
 export type TrendPoint = { label: string; value: number };
@@ -122,6 +123,8 @@ function buildProduce(name: string, row: ProduceRow): TrendData {
       ? `${name}의 가격은 ${parts.join(", ")}.`
       : "비교할 지난 가격 정보가 아직 없어요.";
 
+  const forecast = forecastProduce(row);
+  const points = pick(["1w", "now"]);
   return {
     kind: "produce",
     name,
@@ -132,8 +135,12 @@ function buildProduce(name: string, row: ProduceRow): TrendData {
     ranges,
     seasons: null,
     summary,
-    forecast: null,
-    forecastChart: null,
+    forecast,
+    forecastChart: forecast ? {
+      points: [...points, { label: md(new Date(forecast.predictedFor)), value: forecast.predictedPrice }],
+      forecastIndex: points.length,
+      summary: `${md(new Date(forecast.predictedFor))} 예상가는 ${row.unit_size}${row.unit}당 ${forecast.predictedPrice.toLocaleString("ko-KR")}원이에요. 1주 전과 1개월 전 가격으로 계산한 참고값이에요. (신뢰도 낮음)`,
+    } : null,
   };
 }
 
@@ -250,7 +257,7 @@ function buildPackaged(
     price: current?.price ?? last?.average_price ?? 0,
     unitLabel: null,
     changePct: null,
-    inspectedAt: lastAt,
+    inspectedAt: current?.inspectedAt ?? lastAt,
     ranges,
     seasons: seasons.length >= 2 ? seasons : null,
     summary,
@@ -301,7 +308,8 @@ export async function fetchTrend(
   return buildPackaged(
     name,
     rows,
-    f
+    f && currentRow && f.predicted_for.slice(0, 7) >= koreanDate().slice(0, 7)
+      && f.predicted_for > currentRow.inspected_at
       ? {
           predictedFor: f.predicted_for,
           predictedPrice: f.predicted_price,

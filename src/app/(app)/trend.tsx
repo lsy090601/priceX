@@ -149,7 +149,7 @@ export default function TrendScreen() {
               <View style={styles.summary}>
                 <Image source={icons.mascot} style={styles.mascot} contentFit="cover" />
                 <View style={styles.summaryText}>
-                  <Text style={styles.summaryTitle}>AI 예측 경과</Text>
+                  <Text style={styles.summaryTitle}>가격 예측 결과</Text>
                   <Text style={styles.summaryDesc}>
                     {data.forecastChart.summary}
                   </Text>
@@ -163,11 +163,11 @@ export default function TrendScreen() {
             <View style={styles.summary}>
               <Image source={icons.mascot} style={styles.mascot} contentFit="cover" />
               <View style={styles.summaryText}>
-                <Text style={styles.summaryTitle}>AI 예측 경과</Text>
+                <Text style={styles.summaryTitle}>예상가를 계산할 수 없어요</Text>
                 <Text style={styles.summaryDesc}>
                   {data.kind === "produce"
-                    ? "신선식품의 가격 예측은 가격 기록이 더 쌓이면 보여드릴게요."
-                    : "이 상품은 예측에 필요한 과거 가격 기록이 아직 부족해요."}
+                    ? "최근 7일 안에 조사한 가격과 1주 전·1개월 전 가격이 필요해요."
+                    : "이 상품은 최신 예측 자료가 없어요."}
                 </Text>
               </View>
             </View>

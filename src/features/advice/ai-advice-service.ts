@@ -41,7 +41,11 @@ export async function createAiShoppingAdvice({
   advice: AiPurchaseAdvice;
 }> {
   const base = await createShoppingAdvice({ purchaseItems, prices });
-  const fallback: AiPurchaseAdvice = { ...base.advice, source: 'rules' };
+  return { recommendation: base.recommendation, advice: await explainAdvice(base.advice) };
+}
+
+export async function explainAdvice(facts: PurchaseAdvice): Promise<AiPurchaseAdvice> {
+  const fallback: AiPurchaseAdvice = { ...facts, source: 'rules' };
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AI_ADVICE_TIMEOUT_MS);
@@ -49,28 +53,18 @@ export async function createAiShoppingAdvice({
     const { data, error } = await requireSupabase().functions.invoke('purchase-advice', {
       body: {
         facts: {
-          title: base.advice.title,
-          summary: base.advice.summary,
-          actions: base.advice.actions,
-          dataAsOf: base.advice.dataAsOf,
+          title: facts.title, summary: facts.summary,
+          actions: facts.actions, dataAsOf: facts.dataAsOf,
         },
       },
       signal: controller.signal,
     });
-    if (error || !isAiAdviceText(data?.advice)) return { ...base, advice: fallback };
-
-    return {
-      recommendation: base.recommendation,
-      advice: {
-        ...base.advice,
-        ...data.advice,
-        source: 'gemini',
-      },
-    };
+    if (error || !isAiAdviceText(data?.advice) || !data.advice.summary.trim()) return fallback;
+    const { title, summary, actions } = data.advice;
+    return { ...facts, title, summary, actions, source: 'gemini' };
   } catch {
-    return { ...base, advice: fallback };
+    return fallback;
   } finally {
     clearTimeout(timer);
   }
 }
-

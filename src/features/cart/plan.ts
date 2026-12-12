@@ -13,6 +13,7 @@ export type PlanSource = {
 };
 
 export type PlanLine = {
+  inspectedAt: string | null;
   key: string;
   productName: string;
   kind: CartItem["kind"];
@@ -69,6 +70,7 @@ function cheapest(
 export function computePlan(sources: PlanSource[], type: PlanStoreType): Plan {
   const lines: PlanLine[] = sources.map(({ item, detail }) => {
     const base = {
+      inspectedAt: detail?.inspectedAt ?? null,
       key: String(item.id),
       productName: item.productName,
       kind: item.kind,

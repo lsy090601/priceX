@@ -7,6 +7,7 @@ import {
 import { requireSupabase } from "@/lib/supabase/client";
 
 export type TodayPrice = {
+  inspectedAt: string;
   name: string;
   price: number;
   unitLabel: string;
@@ -56,10 +57,11 @@ export async function fetchTodayPrices(): Promise<TodayPrice[]> {
       });
       if (error) return null;
       const row = ((data ?? []) as ProduceRow[]).find((r) => r.item_name === name);
-      if (!row) return null;
+      if (!row || row.price <= 0) return null;
       const ageDays = (Date.now() - new Date(row.inspected_at).getTime()) / 86_400_000;
-      if (ageDays > STALE_DAYS) return null;
+      if (!Number.isFinite(ageDays) || ageDays > STALE_DAYS) return null;
       return {
+        inspectedAt: row.inspected_at,
         name,
         price: row.price,
         unitLabel: `${row.unit_size}${row.unit}`,
@@ -71,6 +73,7 @@ export async function fetchTodayPrices(): Promise<TodayPrice[]> {
 }
 
 export type CartSummary = {
+  excluded: number;
   itemCount: number;
   total: number;
   savings: number;
@@ -79,7 +82,8 @@ export type CartSummary = {
 /** 홈의 "AI 장보기 추천" 카드: 장바구니를 가장 싼 판매점 기준으로 계산합니다. */
 export async function fetchCartSummary(): Promise<CartSummary> {
   const items = pickItemsToAnalyze(await listCart());
-  if (items.length === 0) return { itemCount: 0, total: 0, savings: 0 };
+  if (items.length === 0) return { itemCount: 0, excluded: 0, total: 0, savings: 0 };
   const plan = computePlan(await loadPlanSources(items), "any");
-  return { itemCount: items.length, total: plan.total, savings: plan.savings };
+  const excluded = plan.lines.filter(line => line.unitPrice === null).length;
+  return { itemCount: items.length, excluded, total: plan.total, savings: plan.savings };
 }
