@@ -166,7 +166,7 @@ export default function TrendScreen() {
                 <Text style={styles.summaryTitle}>예상가를 계산할 수 없어요</Text>
                 <Text style={styles.summaryDesc}>
                   {data.kind === "produce"
-                    ? "최근 7일 안에 조사한 가격과 1주 전·1개월 전 가격이 필요해요."
+                    ? `마지막 조사일은 ${data.inspectedAt}이에요. 예상가를 보려면 최근 7일 안에 조사한 가격과 1주 전·1개월 전 가격이 필요해요.`
                     : "이 상품은 최신 예측 자료가 없어요."}
                 </Text>
               </View>

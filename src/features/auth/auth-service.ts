@@ -3,7 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 
 import { requireSupabase } from '@/lib/supabase/client';
 
-import { getAuthRedirectUrl, readAuthParams } from './redirect';
+import { getAuthRedirectUrl, getResetRedirectUrl, readAuthParams } from './redirect';
 import { normalizeEmail } from './validation';
 
 /**
@@ -20,6 +20,30 @@ export async function signInWithEmail(email: string, password: string): Promise<
   });
   if (error) throw error;
   return data.session;
+}
+
+export async function requestPasswordReset(email: string) {
+  const { error } = await requireSupabase().auth.resetPasswordForEmail(normalizeEmail(email), {
+    redirectTo: getResetRedirectUrl(),
+  });
+  if (error) throw error;
+}
+
+export async function verifyResetCode(code: string) {
+  if (!code.trim()) throw new Error('재설정 링크를 확인해 주세요.');
+  const { data, error } = await requireSupabase().auth.exchangeCodeForSession(code);
+  if (error || !data.session?.user.id) throw new Error('재설정 링크를 확인해 주세요.');
+  return data.session.user.id;
+}
+
+export async function updateResetPassword(verifiedId: string, password: string) {
+  const auth = requireSupabase().auth;
+  const { data, error } = await auth.getUser();
+  if (error || !verifiedId || data.user?.id !== verifiedId) {
+    throw new Error('계정이 변경됐어요. 재설정 메일을 다시 요청해 주세요.');
+  }
+  const result = await auth.updateUser({ password });
+  if (result.error) throw result.error;
 }
 
 export type SignUpResult =

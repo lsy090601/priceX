@@ -1,4 +1,3 @@
-import * as Linking from "expo-linking";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, Text } from "react-native";
@@ -6,10 +5,10 @@ import { Screen } from "@/components/ui/screen";
 import { FormMessage } from "@/components/ui/form-message";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import { TextField } from "@/components/ui/text-field";
-import { validateEmail, normalizeEmail } from "@/features/auth/validation";
+import { validateEmail } from "@/features/auth/validation";
 import { toAuthErrorMessage } from "@/features/auth/errors";
 import { useSubmitGuard } from "@/hooks/use-submit-guard";
-import { requireSupabase } from "@/lib/supabase/client";
+import { requestPasswordReset } from "@/features/auth/auth-service";
 
 export default function ForgotPassword() {
   const params = useLocalSearchParams<{ email?: string }>();
@@ -22,10 +21,7 @@ export default function ForgotPassword() {
     setError(issue);
     if (issue) return;
     try {
-      const result = await requireSupabase().auth.resetPasswordForEmail(normalizeEmail(email), {
-        redirectTo: Linking.createURL("auth/reset"),
-      });
-      if (result.error) throw result.error;
+      await requestPasswordReset(email);
       setSent(true);
     } catch (e) { setError(toAuthErrorMessage(e)); }
   });

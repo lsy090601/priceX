@@ -45,10 +45,13 @@ Supabase 테이블과 읽기 전용 검색 함수는 `supabase/migrations/`에 �
 
 ## 테스트
 
+[시연 대본과 실기기 점검표](docs/DEMO.md)
+
 ```powershell
 python -m unittest discover -s tests -v
-node --test scripts/test_app_logic.mjs
+node --test scripts/test_app_logic.mjs scripts/test_edge.mjs
 node scripts/test_purchase_advice.mjs
+python scripts/evaluate_packaged.py
 # 가격 적재 후 서버 설정이 있는 환경에서만 실행
 python scripts/test_price_rpc.py
 npx tsc --noEmit
@@ -126,4 +129,4 @@ python scripts/import_price_history.py "path/to/한국소비자원_생필품 가
 
 신선식품은 조사일 기준 7일 뒤를 추정합니다. 주간 변동률과 월간 변동률의 주간 환산값을 평균한 뒤 절반만 반영하고 ±10%로 제한합니다. 조사일이 7일 이상 지났거나 비교값이 없으면 표시하지 않습니다. 이 계산 방식의 실제 오차는 누적된 조사 자료로 별도 검증해야 합니다.
 
-Node.js 24에서 `produce_prices`의 JSON 배열을 `data/produce.json`에 저장하고 `node scripts/evaluate_produce.mjs data/produce.json`을 실행하면 같은 품목·품종·등급·단위의 7일 후 실측값과 비교합니다. 출력은 예측 오차율과 가격이 그대로 유지된다고 가정한 경우의 오차율(MAPE)입니다.
+Node.js 24에서 `produce_prices`의 JSON 배열을 `data/produce.json`에 저장하고 `node scripts/evaluate_produce.mjs data/produce.json`을 실행하면 같은 품목·품종·등급·단위의 7일 후 실측값과 비교합니다. 출력은 예측 오차율과 가격이 그대로 유지된다고 가정한 경우의 오차율(MAPE)입니다. 일치하는 실측값이 없을 때 오차는 null입니다. Actions의 `check`는 최근 최대 10,000건으로 이 검사를 실행하며, 로그인 설정과 AI 함수의 OPTIONS 응답도 확인합니다. 실제 이메일 발송과 Gemini 호출은 하지 않습니다.

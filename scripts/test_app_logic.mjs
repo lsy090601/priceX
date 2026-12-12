@@ -17,6 +17,51 @@ function load(path, deps = {}) {
   return exports;
 }
 const { forecastProduce, koreanDate } = load("forecast/produce-forecast");
+const validation = load("auth/validation");
+const redirect = load("auth/redirect", { "expo-linking": { createURL: path => "pricex://" + path } });
+function withAuth(auth) {
+  return load("auth/auth-service", {
+    "expo-web-browser": {}, "./validation": validation, "./redirect": redirect,
+    "@/lib/supabase/client": { requireSupabase: () => ({ auth }) },
+  });
+}
+test("email sign-in normalizes email only and propagates login failures", async () => {
+  const session = { user: { id: "demo" } };
+  const api = withAuth({ signInWithPassword: async input => {
+    assert.equal(input.email, "demo@example.test");
+    return input.password === " Abcd1234 " ? { data: { session } } : { error: Error("invalid credentials") };
+  }});
+  assert.equal(await api.signInWithEmail(" Demo@Example.test ", " Abcd1234 "), session);
+  await assert.rejects(api.signInWithEmail("demo@example.test", "other"), /invalid credentials/);
+});
+test("reset request, link exchange, and password update stay on the same account", async () => {
+  const calls = [];
+  const user = { id: "demo" };
+  const api = withAuth({
+    resetPasswordForEmail: async (...args) => { calls.push(args); return {}; },
+    exchangeCodeForSession: async code => code === "sample" ? { data: { session: { user } } } : { error: Error() },
+    getUser: async () => ({ data: { user } }),
+    updateUser: async input => { calls.push(input); return {}; },
+  });
+  await api.requestPasswordReset(" Demo@Example.test ");
+  assert.equal(redirect.getAuthRedirectUrl(), "pricex://auth/callback");
+  assert.deepEqual(calls[0], ["demo@example.test", { redirectTo: "pricex://auth/reset" }]);
+  await assert.rejects(api.verifyResetCode("expired"));
+  await assert.rejects(api.verifyResetCode(""));
+  await assert.rejects(api.updateResetPassword("other", "sample123"));
+  assert.equal(calls.length, 1);
+  const id = await api.verifyResetCode("sample");
+  await api.updateResetPassword(id, "sample123");
+  assert.deepEqual(calls[1], { password: "sample123" });
+});
+test("invalid email, short or mismatched passwords and delivery errors", async () => {
+  assert.ok(validation.validateEmail("bad@"));
+  for (const value of ["x1", "12345678", "abcdefgh"]) assert.ok(validation.validateNewPassword(value));
+  assert.ok(validation.validatePasswordConfirm("abcde123", "abcde124"));
+  assert.equal(validation.validateNewPassword("abcde123"), undefined);
+  const api = withAuth({ resetPasswordForEmail: async () => ({ error: Error("rate limit") }) });
+  await assert.rejects(api.requestPasswordReset("demo@example.test"), /rate limit/);
+});
 const row = { inspected_at: "2026-12-28", price: 1000, price_1w_ago: 900, price_1m_ago: 800 };
 test("fresh produce forecast handles KST, rounding and year changes", () => {
   assert.equal(koreanDate(Date.parse("2026-12-31T15:00:00Z")), "2027-01-01");
@@ -72,4 +117,23 @@ test("price tag readings reject unknown units and unrealistic amounts", () => {
     {name:"양파", amount:1.5, unit:"kg", price:2300});
   assert.deepEqual(normalizeReading({name:" ", price:-1, amount:Infinity, unit:"?"}),
     {name:null, amount:null, unit:null, price:null});
+  assert.equal(normalizeReading({price:0.4}).price, null);
+});
+test("camera sends JPEG to read-price-tag and handles unavailable service", async () => {
+  let calls = 0;
+  const api = load("field-price/price-tag-service", {
+    "./units": load("field-price/units"),
+    "@/lib/supabase/client": { requireSupabase: () => ({functions:{invoke:async (name, options)=>{
+      calls++;
+      assert.equal(name, "read-price-tag");
+      assert.equal(options.body.mimeType, "image/jpeg");
+      assert.ok(options.signal instanceof AbortSignal);
+      return calls === 1 ? {data:{reading:{name:"감자", price:1200}}} : {error: Error("offline")};
+    }}}) },
+  });
+  await assert.rejects(api.readPriceTag(""));
+  await assert.rejects(api.readPriceTag("x".repeat(5600001)));
+  assert.equal((await api.readPriceTag("sample")).price, 1200);
+  await assert.rejects(api.readPriceTag("sample"), /offline/);
+  assert.equal(calls, 2);
 });

@@ -9,7 +9,7 @@ import { validateNewPassword, validatePasswordConfirm } from "@/features/auth/va
 import { toAuthErrorMessage } from "@/features/auth/errors";
 import { useAuth } from "@/features/auth/auth-provider";
 import { useSubmitGuard } from "@/hooks/use-submit-guard";
-import { requireSupabase } from "@/lib/supabase/client";
+import { updateResetPassword, verifyResetCode } from "@/features/auth/auth-service";
 
 export default function PasswordReset() {
   const { code } = useLocalSearchParams<{ code?: string }>();
@@ -24,10 +24,7 @@ export default function PasswordReset() {
     if (!code || typeof code !== "string") return;
     let active = true;
     if (pending.current?.code !== code) {
-      const exchange = requireSupabase().auth.exchangeCodeForSession(code).then(({ data, error }) => {
-        if (error || !data.session) throw new Error("Invalid link");
-        return data.session.user.id;
-      });
+      const exchange = verifyResetCode(code);
       pending.current = { code, exchange };
     }
     pending.current.exchange.then(
@@ -42,8 +39,7 @@ export default function PasswordReset() {
     setError(issue);
     if (issue) return;
     try {
-      const result = await requireSupabase().auth.updateUser({ password });
-      if (result.error) throw result.error;
+      await updateResetPassword(verified.id, password);
       router.replace("/");
     } catch (e) { setError(toAuthErrorMessage(e)); }
   });

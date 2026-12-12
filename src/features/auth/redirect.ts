@@ -10,6 +10,10 @@ export function getAuthRedirectUrl(): string {
   return Linking.createURL('auth/callback');
 }
 
+export function getResetRedirectUrl(): string {
+  return Linking.createURL('auth/reset');
+}
+
 /** 콜백 URL 의 query(?a=b) 와 hash(#a=b) 에서 값을 모두 읽어옵니다. */
 export function readAuthParams(url: string): Record<string, string> {
   const result: Record<string, string> = {};
