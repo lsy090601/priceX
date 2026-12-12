@@ -67,10 +67,10 @@ test("fresh produce forecast handles KST, rounding and year changes", () => {
   assert.equal(koreanDate(Date.parse("2026-12-31T15:00:00Z")), "2027-01-01");
   const forecast = forecastProduce(row, "2026-12-29");
   assert.equal(forecast.predictedFor, "2027-01-04");
-  assert.equal(forecast.predictedPrice, 1042);
+  assert.equal(forecast.predictedPrice, 1024);
   assert.equal(forecast.direction, "up");
-  assert.equal(forecastProduce({ ...row, price_1w_ago: 10 }, row.inspected_at).predictedPrice, 1100);
-  assert.equal(forecastProduce({ ...row, price_1w_ago: 3000 }, row.inspected_at).predictedPrice, 900);
+  assert.equal(forecastProduce({ ...row, price_1w_ago: 10 }, row.inspected_at).predictedPrice, 1050);
+  assert.equal(forecastProduce({ ...row, price_1w_ago: 3000 }, row.inspected_at).predictedPrice, 950);
 });
 test("do not forecast with old, missing or invalid inputs", () => {
   for (const date of ["2027-01-04", "2026-12-27", "bad"]) assert.equal(forecastProduce(row, date), null);

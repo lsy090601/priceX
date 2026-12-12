@@ -20,9 +20,9 @@ export function forecastProduce(row: Survey, today = koreanDate()) {
       !week || !month || ![price, week, month].every(v => Number.isFinite(v) && v > 0)) {
     return null;
   }
-  // 주간 변동과 월간 변동의 주간 환산값을 평균한 뒤 절반만 반영한다.
-  const change = ((price / week - 1) + (price / month - 1) * 7 / 30) / 4;
-  const predictedPrice = Math.round(price * (1 + Math.max(-0.1, Math.min(change, 0.1))));
+  // 2024년 소매가로 비교한 보수적 추세식. 급등락도 5%까지만 반영한다.
+  const change = 0.1 * (price / week - 1) + 0.05 * (price / month - 1);
+  const predictedPrice = Math.round(price * (1 + Math.max(-0.05, Math.min(change, 0.05))));
   const ratio = predictedPrice / price;
   const direction = ratio > 1.02 ? "up" : ratio < 0.98 ? "down" : "stable";
   return {

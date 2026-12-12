@@ -36,10 +36,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -v
-      - name: Check daily retail history (read-only)
+      - uses: actions/setup-node@v4
+        if: matrix.source == 'produce-history' || matrix.source == 'check'
+        with:
+          node-version: '24'
+      - name: Backtest daily retail history offline
         if: matrix.source == 'produce-history'
-        env:
-          DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
         run: python scripts/produce_history.py
       - name: Check sign-in, recovery and two live AI calls (manual)
         if: github.event_name == 'workflow_dispatch' && matrix.source == 'ai-test'
