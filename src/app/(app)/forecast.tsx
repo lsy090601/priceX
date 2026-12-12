@@ -55,7 +55,7 @@ export default function ForecastScreen() {
       </Pressable>
       <View style={styles.heading}>
         <Text style={styles.title}>가격 예측</Text>
-        <Text style={styles.description}>과거 같은 시기의 가격 변화로 다음 조사 시점의 예상가격을 보여드려요.</Text>
+        <Text style={styles.description}>과거 같은 시기의 가격 변화를 바탕으로 다음 달 평균 가격을 예상해요.</Text>
       </View>
       <TextField editable={!loading} value={query} onChangeText={setQuery} placeholder="예: 우유, 라면" returnKeyType="search" onSubmitEditing={search} />
       <PrimaryButton title="예상가격 확인" loading={loading} onPress={search} />
@@ -77,6 +77,12 @@ export default function ForecastScreen() {
               <Text style={styles.confidence}>신뢰도 {confidenceLabel[forecast.confidence]}</Text>
             </View>
             <Text style={styles.note}>{forecast.trainingStart.slice(0, 4)}~{forecast.trainingEnd.slice(0, 4)}년 같은 달의 가격 변화 {forecast.observationCount}건을 사용했어요.</Text>
+            {forecast.method === 'seasonal_blend_v2' && (
+              <Text style={styles.note}>최근 6개월 평균가를 반영하고, 과거에 매번 같은 방향으로 변한 경우에만 계절 변화를 더했어요.</Text>
+            )}
+            {forecast.method === 'seasonal_damped_v2' && (
+              <Text style={styles.note}>최근 6개월 중 빠진 달이 있어요. 과거에 매번 같은 방향으로 변한 경우에만 직전 가격을 조정했어요.</Text>
+            )}
           </View>
         ))}
       </View>

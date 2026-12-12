@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import calendar
 from dataclasses import dataclass
 from datetime import date
+from fractions import Fraction
 from statistics import mean, median
 
 
@@ -37,7 +37,7 @@ def aggregate_monthly(observations: list[tuple[date, int]]) -> list[MonthlyPrice
         month = inspected_at.replace(day=1)
         grouped.setdefault(month, []).append(price)
     return [
-        MonthlyPrice(month, round(mean(prices)))
+        MonthlyPrice(month, (2 * sum(prices) + len(prices)) // (2 * len(prices)))
         for month, prices in sorted(grouped.items())
     ]
 
@@ -75,23 +75,37 @@ def forecast_next_month(series: list[MonthlyPrice]) -> PriceForecast | None:
 
 
 def forecast_from_seasonality(
-    history: list[MonthlyPrice], current: MonthlyPrice
+    history: list[MonthlyPrice], current: MonthlyPrice, *, adjusted: bool = False
 ) -> PriceForecast | None:
-    """Apply the median historical same-month change to the current price."""
-    monthly = {item.month: item.average_price for item in history}
-    changes: list[tuple[date, date, float]] = []
+    """Use only prior seasonal transitions. The original model is kept for comparison."""
+    if current.average_price <= 0:
+        return None
+    monthly = {item.month: item.average_price for item in history
+               if item.month < current.month and item.average_price > 0}
+    changes: list[tuple[date, date, Fraction]] = []
     for month, price in sorted(monthly.items()):
         if month.month != current.month.month or price <= 0:
             continue
         following = _next_month(month)
         if following in monthly:
-            changes.append((month, following, (monthly[following] - price) / price))
+            changes.append((month, following, Fraction(monthly[following] - price, price)))
     if len(changes) < 3:
         return None
 
-    rate = min(max(median(change[2] for change in changes), -0.20), 0.20)
-    predicted = round(current.average_price * (1 + rate))
-    direction = "up" if rate > 0.02 else "down" if rate < -0.02 else "stable"
+    rates = [change[2] for change in changes]
+    limit = Fraction(1, 5)
+    rate = min(max(median(rates), -limit), limit)
+    if adjusted:
+        # Only repeated rises or repeated falls provide a directional signal.
+        rate = rate / 2 if min(rates) > 0 or max(rates) < 0 else Fraction(0)
+        recent = sorted(monthly.items())[-5:] + [(current.month, current.average_price)]
+        if len(recent) == 6 and all(_next_month(a[0]) == b[0] for a, b in zip(recent, recent[1:])):
+            average = Fraction(sum(price for _, price in recent), 6)
+            rate += (average / current.average_price - 1) / 4
+        rate = min(max(rate, -limit), limit)
+    predicted = max(1, int(current.average_price * (1 + rate) + Fraction(1, 2)))
+    delta = Fraction(predicted - current.average_price, current.average_price) if adjusted else rate
+    direction = "up" if delta > Fraction(1, 50) else "down" if delta < -Fraction(1, 50) else "stable"
     return PriceForecast(
         predicted_for=_next_month(current.month),
         predicted_price=predicted,

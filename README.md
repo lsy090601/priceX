@@ -93,7 +93,7 @@ supabase/drafts/            # 실행 전 검토할 SQL 초안
 
 ## 새 프로젝트 초기화
 
-1. 빈 Supabase 프로젝트에 `supabase/migrations/`의 SQL 12개를 파일명 순서대로 한 번만 적용합니다. `drafts`는 제외합니다. 기존 회원과 장바구니는 별도 백업이 있어야 이전할 수 있습니다.
+1. 빈 Supabase 프로젝트에 `supabase/migrations/`의 SQL을 파일명 순서대로 한 번만 적용합니다. `drafts`는 제외합니다. 기존 회원과 장바구니는 별도 백업이 있어야 이전할 수 있습니다.
 2. 앱의 `.env.local`과 `eas.json`의 preview, production 설정을 동일한 프로젝트의 URL과 publishable 키로 맞춥니다. 기존 앱은 재빌드가 필요합니다.
 3. 인증 리디렉션 주소와 서버 전용 환경 변수를 설정합니다. 서버 키는 앱에 넣지 않습니다.
 4. `python scripts/refresh_prices.py produce`로 신선식품을 수집합니다. Actions에서 `history`를 한 번 실행해 과거 통계를 복원한 뒤 `python scripts/refresh_prices.py packaged`를 실행하면 참가격 수집 후 예측을 갱신합니다. 과거 자료가 부족하면 수집이 성공해도 예측 단계에서 오류가 표시됩니다.
@@ -133,7 +133,25 @@ Actions에서 `history`를 선택하거나 `python scripts/import_price_history.
 python scripts/import_price_history.py "path/to/한국소비자원_생필품 가격 정보 상품별 통계_20241220.csv"
 ```
 
-가공식품 자동 갱신은 과거 같은 달에서 다음 달로 넘어가는 가격 변동률의 중앙값을 사용합니다. 전환 사례가 3회 미만이면 예측하지 않으며 변화 폭은 ±20%로 제한합니다.
+### 가공식품 예측
+
+과거 같은 달에서 다음 달로 이어지는 전환이 3회 이상일 때만 예측합니다. 예를 들어 11월 평균가로 12월을 예측할 때는 과거 11월과 그 다음 12월이 모두 있는 해만 셉니다. 현재와 미래의 이력은 비교에서 제외합니다.
+
+- 과거에 매번 오르거나 매번 내렸을 때만 변동률 중앙값을 ±20%로 제한한 뒤 절반을 반영합니다. 보합이 섞이거나 방향이 달랐으면 계절 조정은 0입니다.
+- 이번 달을 포함해 6개월치가 모두 있으면 6개월 평균과 이번 달 평균의 차이를 25% 반영합니다. 같은 달에 두 자료가 있으면 할인과 1+1을 제외한 매장별 조사 평균을 우선합니다. 한 달이라도 비면 이 조정은 생략합니다.
+- 두 조정을 더한 뒤 총 변동 폭을 ±20%로 제한합니다. 원 단위로 반올림한 예상가와 이번 달 평균가의 차이가 ±2% 이내이면 보합으로 표시합니다.
+
+기존 DB에는 `202612120001_adjusted_seasonal_forecast.sql`을 한 번 적용하고 `generate_seasonal_price_forecasts()`를 서버에서 실행하면 다음 예측부터 반영됩니다. 이전 예측은 유지하고 검색과 상세에서는 상품당 최신 결과 한 건만 보여 줍니다. SQL 파일만 저장해도 운영 DB가 바뀌지는 않습니다.
+
+`python scripts/evaluate_packaged.py`는 2023년 후보 비교와 2024년 평가를 분리합니다. 동일한 상품·예측 월에 대해 기존 방식, 직전 가격 유지, 새 방식, 최근 자료가 빠진 경우를 비교합니다. `scripts/test_forecast_sql.mjs`는 임시 PostgreSQL에 과거 자료를 넣고 Python과 SQL의 가격과 방향이 일치하는지 확인합니다. 이 테스트에는 Python과 Node.js, 별도 개발 도구 `@electric-sql/pglite@0.4.1`이 필요합니다.
+
+```powershell
+npm install --prefix .expo/qa-tools --no-save --ignore-scripts @electric-sql/pglite@0.4.1
+$env:NODE_PATH = (Resolve-Path .expo/qa-tools/node_modules).Path
+node scripts/test_forecast_sql.mjs
+```
+
+### 신선식품 예측
 
 신선식품은 조사일 기준 7일 뒤를 추정합니다. 주간 변동률과 월간 변동률의 주간 환산값을 평균한 뒤 절반만 반영하고 ±10%로 제한합니다. 조사일이 7일 이상 지났거나 비교값이 없으면 표시하지 않습니다. 이 계산 방식의 실제 오차는 누적된 조사 자료로 별도 검증해야 합니다.
 

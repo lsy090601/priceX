@@ -10,6 +10,47 @@ from pricex.forecast import (
 
 
 class ForecastTest(unittest.TestCase):
+    @staticmethod
+    def seasonal_history(prices=(1100, 1100, 1100)):
+        return [MonthlyPrice(date(year, month, 1), value)
+                for year, after in enumerate(prices, start=2020)
+                for month, value in ((9, 1000), (10, after))]
+
+    def test_half_up_rounding_and_no_future_history(self):
+        self.assertEqual(aggregate_monthly([
+            (date(2024, 9, 1), 1000), (date(2024, 9, 2), 1001)
+        ])[0].average_price, 1001)
+        current = MonthlyPrice(date(2024, 9, 1), 2000)
+        history = self.seasonal_history()[:4] + [
+            current, MonthlyPrice(date(2024, 10, 1), 9000),
+            MonthlyPrice(date(2025, 9, 1), 1000), MonthlyPrice(date(2025, 10, 1), 5000)]
+        self.assertIsNone(forecast_from_seasonality(history, current, adjusted=True))
+
+    def test_damped_consistent_change_and_disagreement(self):
+        current = MonthlyPrice(date(2026, 9, 1), 2000)
+        for values, expected in [((1100, 1100, 1100), 2100), ((900, 900, 900), 1900),
+                                 ((1100, 1200, 900), 2000), ((900, 1000, 900), 2000),
+                                 ((1800, 1800, 1700), 2200)]:
+            with self.subTest(values=values):
+                result = forecast_from_seasonality(self.seasonal_history(values), current, adjusted=True)
+                self.assertEqual(result.predicted_price, expected)
+
+    def test_six_month_window_including_current_and_missing_month(self):
+        current = MonthlyPrice(date(2026, 9, 1), 2000)
+        window = [MonthlyPrice(date(2026, m, 1), 1520) for m in range(4, 9)]
+        complete = self.seasonal_history() + window
+        result = forecast_from_seasonality(complete, current, adjusted=True)
+        # 1600 average: -100 from smoothing, +100 from past Septembers.
+        self.assertEqual((result.predicted_price, result.direction), (2000, "stable"))
+        incomplete = [p for p in complete if p.month != date(2026, 6, 1)]
+        self.assertEqual(forecast_from_seasonality(incomplete, current, adjusted=True).predicted_price, 2100)
+
+    def test_total_adjustment_is_capped(self):
+        high = [MonthlyPrice(date(2026, m, 1), 5000) for m in range(4, 9)]
+        result = forecast_from_seasonality(self.seasonal_history() + high,
+                                           MonthlyPrice(date(2026, 9, 1), 1000), adjusted=True)
+        self.assertEqual(result.predicted_price, 1200)
+
     def test_aggregates_multiple_inspections_per_month(self):
         result = aggregate_monthly([
             (date(2026, 7, 5), 1000),
