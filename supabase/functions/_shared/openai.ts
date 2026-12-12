@@ -78,6 +78,35 @@ function parseOutput(raw: unknown): Fields | null {
   }
 }
 
+// Run this check inside the worker. Do not send the secret or its details to the client.
+function configuredKey() {
+  const key = Deno.env.get("OPENAI_API_KEY")?.trim();
+  if (!key) {
+    console.error("OpenAI configuration: missing key");
+    return null;
+  }
+  if (/[^\x21-\x7E]/.test(key)) {
+    console.error("OpenAI configuration: invalid header characters");
+    return null;
+  }
+  if (!key.startsWith("sk-") || /["'<>]/.test(key)) {
+    console.error("OpenAI configuration: invalid key format");
+    return null;
+  }
+  return key;
+}
+
+function connectionFailure(error: unknown) {
+  const details = error instanceof Error ? error.message : "";
+  if (/dns|lookup|resolve host/i.test(details)) return "dns";
+  if (/certificate|tls|ssl/i.test(details)) return "tls";
+  if (/redirect/i.test(details)) return "redirect";
+  if (/bytestring|header|character/i.test(details)) return "header";
+  if (/timed? ?out|deadline/i.test(details)) return "timeout";
+  if (/reset|broken pipe|closed/i.test(details)) return "closed";
+  return "network";
+}
+
 async function runTask(task: Task, key: string) {
   const { name, instructions, properties, image, text } = task;
   const body = {
@@ -95,13 +124,21 @@ async function runTask(task: Task, key: string) {
     max_output_tokens: 512,
   };
 
+  const signal = AbortSignal.timeout(image ? 25000 : 15000);
+  let response: Response;
   try {
-    const response = await fetch("https://api.openai.com/v1/responses", {
+    response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST", redirect: "error",
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(image ? 25000 : 15000),
+      signal,
       body: JSON.stringify(body),
     });
+  } catch (error) {
+    const reason = signal.aborted ? "timeout" : connectionFailure(error);
+    console.error("OpenAI connection failed", name, reason);
+    return json({ error: "AI service unreachable" }, reason === "timeout" ? 504 : 502);
+  }
+  try {
     const raw: unknown = await response.json().catch(() => null);
     if (!response.ok) {
       console.error("OpenAI request failed", response.status, failureCode(raw));
@@ -115,18 +152,22 @@ async function runTask(task: Task, key: string) {
     }
     return json({ ...result, provider: "openai" });
   } catch {
-    console.error("OpenAI connection failed", name);
-    return json({ error: "AI service unreachable" }, 504);
+    console.error("OpenAI output processing failed", name);
+    return json({ error: "Invalid AI response" }, 502);
   }
 }
 
 export function servePriceX(maxBytes: number, prepare: (input: Fields) => Task | null) {
   Deno.serve(async (request) => {
-    if (request.method === "OPTIONS") return new Response("ok", { headers: cors });
+    if (request.method === "OPTIONS") {
+      // Server-only configuration diagnostic. No outbound requests, same CORS reply for every outcome.
+      if (configuredKey()) console.info("OpenAI configuration: header format OK");
+      return new Response("ok", { headers: cors });
+    }
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
     const status = await checkSession(request);
     if (status !== 200) return json({ error: status === 401 ? "Sign in required" : "Auth unavailable" }, status);
-    const key = Deno.env.get("OPENAI_API_KEY")?.trim();
+    const key = configuredKey();
     if (!key) return json({ error: "AI service is not configured" }, 503);
     if (Number(request.headers.get("content-length")) > maxBytes) return json({ error: "Too large" }, 413);
     const input: unknown = await request.json().catch(() => null);

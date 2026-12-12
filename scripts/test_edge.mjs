@@ -27,7 +27,7 @@ const common = transpile("_shared/openai.ts");
 const handlers = Object.fromEntries(Object.keys(payloads).map(name => [name, transpile(name + "/index.ts")]));
 
 // Run the real Deno entry points with a mock auth server and Responses API.
-function handler(name, { user = 200, key = " mock ", output, status = 200, anonymous = false } = {}) {
+function handler(name, { user = 200, key = " sk-mock ", output, status = 200, anonymous = false } = {}) {
   const env = { SUPABASE_URL: "https://example.test", SUPABASE_ANON_KEY: "public", OPENAI_API_KEY: key };
   let serve;
   const calls = [], logs = [], shared = {};
@@ -42,7 +42,7 @@ function handler(name, { user = 200, key = " mock ", output, status = 200, anony
   };
   Function("Deno", "fetch", "exports", "console", common)({
     env: { get: k => env[k] }, serve: fn => { serve = fn; },
-  }, fakeFetch, shared, { error: (...parts) => logs.push(parts) });
+  }, fakeFetch, shared, { error: (...parts) => logs.push(parts), info: (...parts) => logs.push(parts) });
   Function("require", "exports", handlers[name])(path => {
     assert.equal(path, "../_shared/openai.ts");
     return shared;
@@ -82,9 +82,22 @@ for (const name of Object.keys(payloads)) {
       assert.deepEqual(api.logs, [["OpenAI request failed", status, label]]);
       assert.equal(api.calls.length, 1);
     }
-    const api = handler(name, { output: new Error("private") });
-    assert.equal((await api.post()).status, 504);
-    assert.doesNotMatch(JSON.stringify(api.logs), /private/);
+    for (const [reason, label] of [["dns private", "dns"], ["private", "network"], ["Timed out", "timeout"]]) {
+      const api = handler(name, { output: new Error(reason) });
+      assert.equal((await api.post()).status, label === "timeout" ? 504 : 502);
+      assert.equal(api.logs.at(-1).at(-1), label);
+      assert.doesNotMatch(JSON.stringify(api.logs), /private/);
+    }
+  });
+  test(name + " checks the local header format without contacting OpenAI or revealing credentials", async () => {
+    for (const key of ["sk-mock\nprivate", "private", "sk-테스트private"]) {
+      const api = handler(name, { key });
+      const preflight = await api.post({}, false, "OPTIONS");
+      assert.equal(await preflight.text(), "ok");
+      assert.equal((await api.post()).status, 503);
+      assert.doesNotMatch(JSON.stringify(api.logs), /mock|테스트|private/);
+      assert.equal(api.calls.length, 0);
+    }
   });
   test(name + " rejects refusal, incomplete and malformed results", async () => {
     for (const output of [{...completion({tip}),status:"incomplete"}, {},
@@ -99,7 +112,7 @@ function checkRequest(api) {
   assert.equal(api.calls.length, 1);
   const [{url, init, body}] = api.calls;
   assert.equal(url, "https://api.openai.com/v1/responses");
-  assert.deepEqual(init.headers, { Authorization:"Bearer mock", "Content-Type":"application/json" });
+  assert.deepEqual(init.headers, { Authorization:"Bearer sk-mock", "Content-Type":"application/json" });
   assert.equal(init.redirect, "error");
   assert.equal(body.store, false);
   assert.equal(body.text.format.type, "json_schema");
