@@ -4,10 +4,10 @@ import ts from "typescript";
 import { test } from "node:test";
 
 // Run the app's TS logic without a native runtime or a live database.
-function load(path, deps = {}) {
-  const source = fs.readFileSync(new URL("../src/features/" + path + ".ts", import.meta.url), "utf8");
+function loadSource(path, deps = {}) {
+  const source = fs.readFileSync(new URL("../src/" + path, import.meta.url), "utf8");
   const output = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   const exports = {};
   Function("require", "exports", output)(name => {
@@ -16,7 +16,12 @@ function load(path, deps = {}) {
   }, exports);
   return exports;
 }
-const { forecastProduce, koreanDate } = load("forecast/produce-forecast");
+
+function load(path, deps = {}) {
+  return loadSource(`features/${path}.ts`, deps);
+}
+
+const { forecastProduce, koreanDate, produceSurveyAge } = load("forecast/produce-forecast");
 const validation = load("auth/validation");
 const redirect = load("auth/redirect", { "expo-linking": { createURL: path => "pricex://" + path } });
 function withAuth(auth) {
@@ -73,10 +78,81 @@ test("fresh produce forecast handles KST, rounding and year changes", () => {
   assert.equal(forecastProduce({ ...row, price_1w_ago: 3000 }, row.inspected_at).predictedPrice, 950);
 });
 test("do not forecast with old, missing or invalid inputs", () => {
+  assert.equal(produceSurveyAge(row.inspected_at, "2027-01-03"), 6);
+  assert.equal(produceSurveyAge(row.inspected_at, "2027-01-04"), 7);
+  assert.equal(produceSurveyAge(row.inspected_at, "2026-12-27"), null);
   for (const date of ["2027-01-04", "2026-12-27", "bad"]) assert.equal(forecastProduce(row, date), null);
   for (const price of [null, 0, -1, NaN]) {
     assert.equal(forecastProduce({ ...row, price_1m_ago: price }, row.inspected_at), null);
   }
+});
+
+test("cart stops at 99 on screen and in storage", () => {
+  const item = { id: 1, kind: "produce", productName: "양파", quantity: 98, checked: false };
+  let items = [item];
+  let persisted = null;
+  let stateCalls = 0;
+  const cart = load("cart/cart-service", {
+    "@/lib/supabase/client": { requireSupabase: () => ({ from: () => ({
+      update: patch => ({ eq: () => { persisted = patch.quantity; return { error: null }; } }),
+    }) }) },
+  });
+  const node = (type, props) => ({ type, props });
+  const { default: CartScreen } = loadSource("app/(app)/cart.tsx", {
+    "react": {
+      useCallback: callback => callback,
+      useState: initial => stateCalls++ === 0 ? [items, update => { items = update(items); }] : [initial, () => {}],
+    },
+    "react/jsx-runtime": { jsx: node, jsxs: node },
+    "react-native": { StyleSheet: { create: styles => styles } },
+    "react-native-safe-area-context": { useSafeAreaInsets: () => ({ top: 0 }) },
+    "expo-router": { useFocusEffect: () => {} },
+    "expo-image": {},
+    "@/constants/theme": { Colors: {}, FontFamily: {} },
+    "@/components/product-thumb": {},
+    "@/components/screen-header": {},
+    "@/components/tab-bar": {},
+    "@/features/cart/cart-service": cart,
+    "@/hooks/use-submit-guard": { useSubmitGuard: () => ({ submitting: false, run: task => task() }) },
+    "../../../assets/images/cart/trash.svg": {},
+    "../../../assets/images/cart/plus.svg": {},
+  });
+  function nodes(value) {
+    if (Array.isArray(value)) return value.flatMap(nodes);
+    return value?.props ? [value, ...nodes(value.props.children)] : [];
+  }
+  function increaseButton() {
+    stateCalls = 0;
+    return nodes(CartScreen()).find(({ props }) => props.accessibilityLabel === "수량 늘리기").props;
+  }
+
+  increaseButton().onPress();
+  assert.equal(items[0].quantity, 99);
+  assert.equal(persisted, 99);
+  const button = increaseButton();
+  assert.equal(button.disabled, true);
+  persisted = null;
+  button.onPress();
+  assert.equal(items[0].quantity, 99);
+  assert.equal(persisted, null);
+});
+
+test("checklist submits priced lines in one replacement call", async () => {
+  const calls = [];
+  const { saveChecklistFromPlan } = load("checklist/checklist-service", {
+    "@/lib/supabase/client": { requireSupabase: () => ({
+      rpc: async (...args) => { calls.push(args); return { error: null }; },
+    }) },
+  });
+  const line = {kind: "produce", productName: "양파", quantity: 2, unitPrice: 1000,
+    storeName: null, averagePrice: 1000, unitLabel: "1kg"};
+  const unpriced = { ...line, unitPrice: null };
+  await assert.rejects(saveChecklistFromPlan([unpriced]));
+  await saveChecklistFromPlan([line, unpriced]);
+  assert.deepEqual(calls, [["replace_shopping_list", {items: [{
+    kind: "produce", product_name: "양파", quantity: 2, store_name: null,
+    unit_price: 1000, average_price: 1000, unit_label: "1kg",
+  }]}]]);
 });
 test("mixed basket totals exclude missing offers and respect quantities", () => {
   const { computePlan } = load("cart/plan", {

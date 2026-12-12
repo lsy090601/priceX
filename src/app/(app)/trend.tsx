@@ -16,6 +16,7 @@ import { LineChart } from "@/components/line-chart";
 import { ProductThumb } from "@/components/product-thumb";
 import { ScreenHeader } from "@/components/screen-header";
 import { Colors, FontFamily } from "@/constants/theme";
+import { produceSurveyAge, PRODUCE_FORECAST_DAYS } from "@/features/forecast/produce-forecast";
 import { isProductKind } from "@/features/product/product-service";
 import {
   fetchTrend,
@@ -30,6 +31,17 @@ const icons = {
 };
 
 const won = (value: number) => `${Math.round(value).toLocaleString("ko-KR")}원`;
+
+function unavailableForecastMessage(data: TrendData) {
+  if (data.kind !== "produce") return "이 상품은 최신 예측 자료가 없어요.";
+  const age = produceSurveyAge(data.inspectedAt);
+  if (age === null) return "가격 조사일을 확인할 수 없어요.";
+  const survey = `마지막 조사일은 ${data.inspectedAt}이에요.`;
+  if (age >= PRODUCE_FORECAST_DAYS) {
+    return `${survey} ${age}일 전 자료로는 예상가를 표시할 수 없어요.`;
+  }
+  return `${survey} 예상가를 계산하려면 기준 가격과 1주 전·1개월 전 가격이 모두 필요해요.`;
+}
 
 /**
  * Figma 160:1139 — 가격 추이 (그래프)
@@ -165,9 +177,7 @@ export default function TrendScreen() {
               <View style={styles.summaryText}>
                 <Text style={styles.summaryTitle}>예상가를 계산할 수 없어요</Text>
                 <Text style={styles.summaryDesc}>
-                  {data.kind === "produce"
-                    ? `마지막 조사일은 ${data.inspectedAt}이에요. 예상가를 보려면 최근 7일 안에 조사한 가격과 1주 전·1개월 전 가격이 필요해요.`
-                    : "이 상품은 최신 예측 자료가 없어요."}
+                  {unavailableForecastMessage(data)}
                 </Text>
               </View>
             </View>

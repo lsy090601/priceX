@@ -63,6 +63,7 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python scripts/import_price_history.py --snapshot --batch-size 1000
       - name: Collect and refresh prices
+        id: collect
         if: matrix.source == 'produce' || matrix.source == 'packaged'
         env:
           DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
@@ -71,3 +72,18 @@ jobs:
           CHAMGAGE_API_URL: ${{ vars.CHAMGAGE_API_URL }}
           PRICE_SOURCE: ${{ matrix.source }}
         run: python scripts/refresh_prices.py "$PRICE_SOURCE"
+      - name: Check fresh produce survey age
+        if: matrix.source == 'produce'
+        env:
+          SURVEY_DATE: ${{ steps.collect.outputs.produce_survey_date }}
+          SURVEY_AGE: ${{ steps.collect.outputs.produce_survey_age }}
+        run: |
+          if [[ ! "$SURVEY_AGE" =~ ^[0-9]+$ ]]; then
+            echo "::error::The collection did not report a produce survey age."
+            exit 1
+          fi
+          echo "Latest aT survey: $SURVEY_DATE ($SURVEY_AGE days old)" >> "$GITHUB_STEP_SUMMARY"
+          if (( SURVEY_AGE >= 7 )); then
+            echo "::error title=Produce survey is stale::Latest survey $SURVEY_DATE is $SURVEY_AGE days old. Prices were saved, but 7-day forecasts require a newer survey."
+            exit 1
+          fi

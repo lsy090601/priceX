@@ -16,6 +16,7 @@ RETAIL = '소매'
 VEGETABLE_LIKE = {'감자', '고구마'}
 PAGE_SIZE = 1000
 KST = timezone(timedelta(hours=9))
+MAX_FORECAST_SURVEY_AGE = 7
 
 
 def report_survey(day, today):
@@ -23,8 +24,9 @@ def report_survey(day, today):
     if age < 0:
         raise SystemExit("Unexpected future produce survey date")
     print(f"Latest produce survey: {day} ({age} days old)")
-    if age >= 7:
+    if age >= MAX_FORECAST_SURVEY_AGE:
         print(f"::warning::Latest survey is {day}. Fresh produce forecasts require data under 7 days old.")
+    return age
 
 
 def load_local_env():
@@ -136,7 +138,8 @@ def main():
     valid = [r['inspected_at'] for r in rows if (r['price'] or 0) > 0]
     if not valid:
         raise SystemExit('No valid produce prices. Check source data.')
-    report_survey(max(valid), datetime.now(KST).date())
+    latest_survey = max(valid)
+    survey_age = report_survey(latest_survey, datetime.now(KST).date())
     if args.dry_run:
         return
     url = os.environ.get('SUPABASE_URL', '').rstrip('/')
@@ -145,6 +148,9 @@ def main():
         raise SystemExit('Set SUPABASE_URL and SUPABASE_SECRET_KEY in .env (server only).')
     status = save(rows, url, key)
     print(f'Saved {len(rows)} rows (HTTP {status})')
+    if output_path := os.environ.get('GITHUB_OUTPUT'):
+        with Path(output_path).open('a', encoding='utf-8') as output:
+            output.write(f'produce_survey_date={latest_survey}\nproduce_survey_age={survey_age}\n')
 
 
 if __name__ == '__main__':

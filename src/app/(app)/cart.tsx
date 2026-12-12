@@ -18,11 +18,13 @@ import { TabBar } from "@/components/tab-bar";
 import { Colors, FontFamily } from "@/constants/theme";
 import {
   listCart,
+  MAX_CART_QUANTITY,
   removeFromCart,
   setCartChecked,
   setCartQuantity,
   type CartItem,
 } from "@/features/cart/cart-service";
+import { useSubmitGuard } from "@/hooks/use-submit-guard";
 
 const icons = {
   trash: require("../../../assets/images/cart/trash.svg"),
@@ -37,6 +39,7 @@ export default function CartScreen() {
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<CartItem[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const { submitting, run } = useSubmitGuard();
 
   const reload = useCallback(async () => {
     try {
@@ -59,10 +62,15 @@ export default function CartScreen() {
     next: (list: CartItem[]) => CartItem[],
     save: () => Promise<void>,
   ) => {
-    setItems((list) => (list ? next(list) : list));
-    save().catch(() => {
-      Alert.alert("장바구니", "저장하지 못했어요. 다시 불러올게요.");
-      void reload();
+    void run(async () => {
+      setItems((list) => (list ? next(list) : list));
+      try {
+        await save();
+      } catch {
+        setItems(items);
+        Alert.alert("장바구니", "저장하지 못했어요. 다시 불러올게요.");
+        await reload();
+      }
     });
   };
 
@@ -74,7 +82,8 @@ export default function CartScreen() {
     );
 
   const changeQuantity = (item: CartItem, delta: number) => {
-    const quantity = item.quantity + delta;
+    const quantity = Math.min(item.quantity + delta, MAX_CART_QUANTITY);
+    if (quantity === item.quantity) return;
     if (quantity < 1) {
       update(
         (list) => list.filter((i) => i.id !== item.id),
@@ -149,11 +158,11 @@ export default function CartScreen() {
           <View style={styles.listHead}>
             <Text style={styles.listTitle}>현재 장바구니</Text>
             <View style={styles.listActions}>
-              <Pressable onPress={removeAll} hitSlop={8}>
+              <Pressable onPress={removeAll} disabled={submitting} hitSlop={8}>
                 <Text style={styles.action}>전체 삭제</Text>
               </Pressable>
               <View style={styles.divider} />
-              <Pressable onPress={toggleAll} hitSlop={8}>
+              <Pressable onPress={toggleAll} disabled={submitting} hitSlop={8}>
                 <Text style={styles.action}>
                   {allChecked ? "전체 해제" : "전체 선택"}
                 </Text>
@@ -166,6 +175,7 @@ export default function CartScreen() {
               <View key={item.id} style={styles.card}>
                 <Pressable
                   onPress={() => toggle(item)}
+                  disabled={submitting}
                   hitSlop={8}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: item.checked }}
@@ -185,6 +195,7 @@ export default function CartScreen() {
                     <View style={styles.stepper}>
                       <Pressable
                         onPress={() => changeQuantity(item, -1)}
+                        disabled={submitting}
                         hitSlop={8}
                         accessibilityLabel={
                           item.quantity > 1 ? "수량 줄이기" : "장바구니에서 삭제"
@@ -199,12 +210,13 @@ export default function CartScreen() {
                       <Text style={styles.quantity}>{item.quantity}</Text>
                       <Pressable
                         onPress={() => changeQuantity(item, 1)}
+                        disabled={submitting || item.quantity >= MAX_CART_QUANTITY}
                         hitSlop={8}
                         accessibilityLabel="수량 늘리기"
                       >
                         <Image
                           source={icons.plus}
-                          style={styles.stepIcon}
+                          style={[styles.stepIcon, item.quantity >= MAX_CART_QUANTITY && styles.disabledIcon]}
                           contentFit="contain"
                         />
                       </Pressable>
@@ -223,6 +235,7 @@ export default function CartScreen() {
           <Pressable
             style={styles.analyze}
             onPress={() => router.push("/plan")}
+            disabled={submitting}
             accessibilityRole="button"
           >
             <Text style={styles.analyzeText}>장바구니 AI 분석</Text>
@@ -238,6 +251,7 @@ export default function CartScreen() {
 const BORDER = "#e5e5e5";
 
 const styles = StyleSheet.create({
+  disabledIcon: { opacity: 0.4 },
   root: { flex: 1, backgroundColor: Colors.white },
   status: { marginTop: 40 },
 

@@ -68,15 +68,7 @@ export async function saveChecklistFromPlan(lines: PlanLine[]) {
     }));
   if (rows.length === 0) throw new Error("담을 품목이 없어요.");
 
-  const supabase = requireSupabase();
-  // 기존 리스트 삭제 (user_id 조건은 RLS가 알아서 본인 것만 남깁니다)
-  const { error: deleteError } = await supabase
-    .from("shopping_list_items")
-    .delete()
-    .gt("id", 0);
-  if (deleteError) throw deleteError;
-
-  const { error } = await supabase.from("shopping_list_items").insert(rows);
+  const { error } = await requireSupabase().rpc("replace_shopping_list", { items: rows });
   if (error) throw error;
 }
 

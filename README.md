@@ -47,6 +47,8 @@ Supabase 테이블과 읽기 전용 검색 함수는 `supabase/migrations/`에 �
 
 [시연 대본과 실기기 점검표](docs/DEMO.md)
 
+PR과 `main`의 코드는 GitHub Actions에서 린트, 타입 검사, Python·앱·Edge 함수 테스트와 임시 PostgreSQL 테스트를 실행합니다. 로컬에서는 Python 3.12와 Node.js 24를 사용합니다.
+
 ```powershell
 python -m unittest discover -s tests -v
 node --test scripts/test_app_logic.mjs scripts/test_edge.mjs
@@ -83,6 +85,8 @@ supabase/drafts/            # 실행 전 검토할 SQL 초안
 
 ## 자동 수집
 
+신선식품 수집 작업은 저장을 마친 뒤 최신 aT 조사일을 요약에 기록합니다. 조사일이 7일 이상 지났으면 예상가에 필요한 자료가 부족한 상태로 보고하고 조사일 검사 단계가 실패합니다.
+
 `.github/workflows/sync-prices.yml`은 한국 시간으로 매일 19시 17분에 신선식품을, 매월 15일 7시 17분에 참가격을 수집합니다. GitHub Actions에서 `produce`, `packaged`, `both`를 선택해 수동 실행할 수도 있습니다. `check`는 가격을 저장하지 않고 앱과 서버의 DB 접근 및 참가격 명세를 확인합니다. 자료가 있으면 앱 공개 키로 신선식품 검색, 생필품 최저가와 매장 비교, 수량 2개의 장바구니 합계, 이력과 예측 조회까지 확인합니다. 저장소 Actions Secrets에 다음 세 값을 등록합니다.
 
 - `DATA_GO_KR_SERVICE_KEY`
@@ -98,6 +102,8 @@ supabase/drafts/            # 실행 전 검토할 SQL 초안
 3. 인증 리디렉션 주소와 서버 전용 환경 변수를 설정합니다. 서버 키는 앱에 넣지 않습니다.
 4. `python scripts/refresh_prices.py produce`로 신선식품을 수집합니다. Actions에서 `history`를 한 번 실행해 과거 통계를 복원한 뒤 `python scripts/refresh_prices.py packaged`를 실행하면 참가격 수집 후 예측을 갱신합니다. 과거 자료가 부족하면 수집이 성공해도 예측 단계에서 오류가 표시됩니다.
 5. `python scripts/test_price_rpc.py`로 실제 조사 자료의 검색과 구매 추천을 확인합니다.
+
+기존 프로젝트를 업데이트할 때는 새 앱을 배포하기 전에 `202612130001_replace_shopping_list.sql`을 적용합니다. 새 장보기 리스트는 기존 목록 삭제와 새 목록 저장을 한 트랜잭션으로 처리합니다.
 
 ## AI 구매 조언
 

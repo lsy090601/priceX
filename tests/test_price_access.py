@@ -8,7 +8,7 @@ import check_price_access as access
 
 
 class PublicPriceTest(unittest.TestCase):
-    def exercise(self, total=4000):
+    def exercise(self, total=4000, method="seasonal_damped_v2"):
         responses = {
             "produce_prices": [{"item_name": "사과"}],
             "price_forecasts": [{"product_name": "우유"}],
@@ -20,6 +20,7 @@ class PublicPriceTest(unittest.TestCase):
             "rpc/get_product_price_history": [{"average_price": 1950}],
             "rpc/get_latest_price_forecast": [{"predicted_price": 2050, "observation_count": 4,
                                                "predicted_for": "2026-12-01"}],
+            "rpc/search_price_forecasts": [{"product_name": "우유", "method": method}],
         }
 
         def reply(url, path, key, body=None):
@@ -32,6 +33,11 @@ class PublicPriceTest(unittest.TestCase):
 
     def test_public_read_path(self):
         self.exercise()
+
+    @patch("builtins.print")
+    def test_warns_when_packaged_forecast_uses_previous_method(self, output):
+        self.exercise(method="seasonal_median")
+        self.assertIn("::warning::", output.call_args.args[0])
 
     def test_rejects_wrong_basket(self):
         with self.assertRaisesRegex(SystemExit, "basket total"):

@@ -17,7 +17,7 @@ type CartRow = {
   checked: boolean;
 };
 
-const MAX_QUANTITY = 99;
+export const MAX_CART_QUANTITY = 99;
 
 const toItem = (row: CartRow): CartItem => ({
   id: row.id,
@@ -52,7 +52,7 @@ export async function addToCart(kind: ProductKind, productName: string) {
     const { error } = await supabase
       .from("cart_items")
       .update({
-        quantity: Math.min(existing.quantity + 1, MAX_QUANTITY),
+        quantity: Math.min(existing.quantity + 1, MAX_CART_QUANTITY),
         updated_at: new Date().toISOString(),
       })
       .eq("id", existing.id);
@@ -69,7 +69,7 @@ export async function setCartQuantity(id: number, quantity: number) {
   const { error } = await requireSupabase()
     .from("cart_items")
     .update({
-      quantity: Math.min(Math.max(quantity, 1), MAX_QUANTITY),
+      quantity: Math.min(Math.max(quantity, 1), MAX_CART_QUANTITY),
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);

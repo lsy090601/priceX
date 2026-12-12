@@ -64,6 +64,12 @@ def verify_app_prices(url, server, public):
         require(history and forecast and forecast[0]["predicted_price"] > 0
                 and forecast[0]["observation_count"] >= 3, "history and forecast")
         print("History and forecast lookup passed for", forecast[0]["predicted_for"])
+        forecast_results = rpc("search_price_forecasts", search_query=product, result_limit=50)
+        latest = next((row for row in forecast_results if row["product_name"] == product), None)
+        require(latest, "forecast search")
+        if latest.get("method") not in {"seasonal_blend_v2", "seasonal_damped_v2"}:
+            print("::warning::The sampled packaged forecast uses an older method. "
+                  "Check the forecast migration and refresh forecasts.")
     else:
         print("Skipping prediction lookup: no forecasts yet.")
 
