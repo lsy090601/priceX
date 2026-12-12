@@ -32,7 +32,7 @@ def load_local_env():
 def fetch_items(service_key):
     items, page = [], 1
     while True:
-        query = urllib.parse.urlencode({'serviceKey': service_key, 'pageNo': page,
+        query = urllib.parse.urlencode({'serviceKey': urllib.parse.unquote(service_key), 'pageNo': page,
                                         'numOfRows': PAGE_SIZE, 'returnType': 'json'})
         try:
             with urllib.request.urlopen(f'{API_URL}?{query}', timeout=60) as response:
@@ -123,6 +123,10 @@ def main():
                   row['unit'], row['unit_size'])] = row
     rows = list(rows.values())
     print(f'Fetched {len(items)} items, {len(rows)} retail fruit/vegetable rows')
+    valid = [r['inspected_at'] for r in rows if (r['price'] or 0) > 0]
+    if not valid:
+        raise SystemExit('No valid produce prices. Check source data.')
+    print(f'Latest produce survey: {max(valid)}')
     if args.dry_run:
         return
     url = os.environ.get('SUPABASE_URL', '').rstrip('/')
