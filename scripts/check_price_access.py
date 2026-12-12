@@ -20,6 +20,50 @@ def request(base, path, key, body=None):
                          f"({getattr(exc, 'code', type(exc).__name__)})") from None
 
 
+def verify_app_prices(url, server, public):
+    """Select real sample names server-side, then validate only through public RPCs."""
+    def rpc(name, **params):
+        return request(url, "rpc/" + name, public, params)
+
+    def sample(table, column, query):
+        rows = request(url, f"{table}?select={column}&{query}&limit=1", server)
+        return rows[0][column] if rows else None
+
+    def require(ok, label):
+        if not ok:
+            raise SystemExit("Price consistency check failed: " + label)
+
+    produce = sample("produce_prices", "item_name", "price=gt.0&order=inspected_at.desc")
+    if produce:
+        matches = rpc("search_produce_prices", search_query=produce, result_limit=50)
+        require(any(p["item_name"] == produce and p["price"] > 0 for p in matches), "produce")
+        print("Retail produce lookup passed.")
+
+    predicted = sample("price_forecasts", "product_name", "order=predicted_for.desc,product_name.asc")
+    product = predicted or sample("price_observations", "product_name", "order=inspected_at.desc")
+    if not product:
+        print("Skipping store comparison on empty database.")
+        return
+    matches = rpc("search_price_products", search_query=product, result_limit=50)
+    summary = next((p for p in matches if p["product_name"] == product), None)
+    require(summary, "product lookup")
+    stores = rpc("compare_product_prices", target_product=product)
+    require(stores and stores[0]["price"] == summary["min_price"]
+            and stores[0]["inspected_at"] == summary["inspected_at"], "store comparison")
+    plan = rpc("recommend_purchase_plan", purchase_items=[{"product_name": product, "quantity": 2}])
+    require(plan.get("is_complete") and plan.get("multi_store_total") == 2 * summary["min_price"],
+            "basket total")
+    print(f"Store comparison and basket total passed ({len(stores)} offers).")
+    if predicted:
+        history = rpc("get_product_price_history", target_product=product, result_limit=6)
+        forecast = rpc("get_latest_price_forecast", target_product=product)
+        require(history and forecast and forecast[0]["predicted_price"] > 0
+                and forecast[0]["observation_count"] >= 3, "history and forecast")
+        print("History and forecast lookup passed for", forecast[0]["predicted_for"])
+    else:
+        print("Skipping prediction lookup: no forecasts yet.")
+
+
 def main():
     load_local_env()
     cfg = json.loads((Path(__file__).resolve().parents[1] / "eas.json").read_text(encoding="utf-8"))
@@ -38,6 +82,7 @@ def main():
         if not isinstance(rows, list):
             raise SystemExit(f"Unexpected response from {name}")
         print(f"{name}: OK")
+    verify_app_prices(url, server, public)
     print("Supabase collector and app checks passed.")
     if not os.environ.get("CHAMGAGE_API_URL"):
         print("Latest catalog endpoint:", discover_endpoint(25))
