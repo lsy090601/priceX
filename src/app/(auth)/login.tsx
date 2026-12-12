@@ -94,14 +94,9 @@ export default function LoginScreen() {
           </Pressable>
         </Link>
         <View style={styles.divider} />
-        {/* TODO: 비밀번호 재설정 (resetPasswordForEmail) — 다음 단계에서 연결 */}
-        <Text
-          style={[styles.linkText, styles.linkDisabled]}
-          accessibilityState={{ disabled: true }}
-          accessibilityHint="준비 중인 기능이에요"
-        >
-          비밀번호 찾기
-        </Text>
+        <Link href={{ pathname: '/forgot-password', params: { email } }} asChild>
+          <Pressable disabled={busy} hitSlop={8}><Text style={styles.linkText}>비밀번호 찾기</Text></Pressable>
+        </Link>
       </View>
 
       {formError ? (
@@ -173,9 +168,6 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.regular,
     fontSize: FontSize.caption,
     color: Colors.textMuted,
-  },
-  linkDisabled: {
-    opacity: 0.5,
   },
   divider: {
     width: 1,

@@ -23,7 +23,6 @@ import { getProduceImage } from "@/features/produce/produce-images";
 
 const icons = {
   search: require("../../../assets/images/home/search.png"),
-  bell: require("../../../assets/images/home/bell.png"),
   chevronGray: require("../../../assets/images/home/chevron-gray.png"),
   chevronGreen: require("../../../assets/images/home/chevron-green.png"),
   arrowUp: require("../../../assets/images/home/arrow-up.png"),
@@ -83,17 +82,6 @@ export default function HomeScreen() {
             <Image
               source={icons.search}
               style={styles.search}
-              contentFit="contain"
-            />
-          </Pressable>
-          <Pressable
-            style={styles.iconButton}
-            accessibilityLabel="알림"
-            hitSlop={8}
-          >
-            <Image
-              source={icons.bell}
-              style={styles.iconButton}
               contentFit="contain"
             />
           </Pressable>

@@ -1,10 +1,9 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Colors, FontFamily } from "@/constants/theme";
-import { useAuth } from "@/features/auth/auth-provider";
 
 const icons = {
   homeActive: require("../../assets/images/home/nav-home.png"),
@@ -21,20 +20,6 @@ export type TabKey = "home" | "checklist" | "cart" | "mypage";
 /** 하단 탭 (홈 / 체크리스트 / 장바구니 / 마이페이지) */
 export function TabBar({ active }: { active: TabKey }) {
   const insets = useSafeAreaInsets();
-  const { signOut } = useAuth();
-
-  // 마이페이지가 아직 없어서, 임시로 눌렀을 때 로그아웃을 물어봅니다.
-  const handleMyPage = () => {
-    Alert.alert("마이페이지", "마이페이지는 준비 중이에요. 로그아웃할까요?", [
-      { text: "취소", style: "cancel" },
-      {
-        text: "로그아웃",
-        style: "destructive",
-        onPress: () => void signOut().catch(() => {}),
-      },
-    ]);
-  };
-
   return (
     <View
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) + 18 }]}
@@ -65,7 +50,7 @@ export function TabBar({ active }: { active: TabKey }) {
         icon={icons.user}
         active={active === "mypage"}
         iconSize={{ width: 30, height: 30 }}
-        onPress={handleMyPage}
+        onPress={() => active !== "mypage" && router.replace("/mypage")}
       />
     </View>
   );

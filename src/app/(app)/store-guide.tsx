@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ScreenHeader } from "@/components/screen-header";
@@ -8,13 +8,9 @@ import { Colors, FontFamily } from "@/constants/theme";
 
 const icons = {
   store: require("../../../assets/images/cart/store.svg"),
-  bubble: require("../../../assets/images/cart/store-card-bubble.svg"),
 };
 
-/**
- * Figma 160:819 — 구매처 안내
- * 판매점의 주소·전화·지도는 아직 데이터가 없어서 "준비 중"으로 표시합니다.
- */
+
 export default function StoreGuideScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ store?: string; items?: string }>();
@@ -41,26 +37,16 @@ export default function StoreGuideScreen() {
           </View>
         </View>
 
-        <View style={styles.map}>
-          <Text style={styles.mapText}>지도는 준비 중이에요</Text>
-        </View>
-
-        <View style={styles.bubbleWrap}>
-          <Image
-            source={icons.bubble}
-            style={styles.bubble}
-            contentFit="fill"
-          />
-          <View style={styles.bubbleContent}>
-            <View style={styles.bubbleThumb} />
-            <View style={styles.bubbleText}>
-              <Text style={styles.storeName}>{store}</Text>
-              <Text style={styles.address}>
-                주소와 전화번호는 준비 중이에요
-              </Text>
-            </View>
-          </View>
-        </View>
+        <Pressable
+          style={styles.map}
+          disabled={!store}
+          accessibilityRole="link"
+          onPress={() => Linking.openURL("https://map.naver.com/p/search/" + encodeURIComponent(store))
+            .catch(() => Alert.alert("지도를 열 수 없어요", "네이버 지도에서 매장 이름을 검색해 주세요."))}
+        >
+          <Text style={styles.mapText}>네이버 지도에서 매장 찾기  ↗</Text>
+        </Pressable>
+        <Text style={styles.address}>매장명으로 검색해요. 지도에서 지점과 주소, 영업시간을 확인해 주세요.</Text>
       </ScrollView>
     </View>
   );
@@ -92,35 +78,13 @@ const styles = StyleSheet.create({
 
   map: {
     marginTop: 20,
-    height: 270,
+    height: 56,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 10,
-    backgroundColor: "#bcbcbc",
+    backgroundColor: Colors.primary,
   },
   mapText: { fontFamily: FontFamily.regular, fontSize: 14, color: Colors.white },
 
-  bubbleWrap: { marginTop: 19, height: 158.29 },
-  bubble: { position: "absolute", width: "100%", height: 158.29 },
-  bubbleContent: {
-    flexDirection: "row",
-    gap: 20,
-    marginTop: 47,
-    marginLeft: 20,
-    marginRight: 20,
-  },
-  bubbleThumb: {
-    width: 80,
-    height: 80,
-    borderRadius: 5,
-    backgroundColor: "#bcbcbc",
-  },
-  bubbleText: { flex: 1, gap: 20 },
-  storeName: {
-    fontFamily: FontFamily.semiBold,
-    fontSize: 18,
-    fontWeight: "600",
-    color: Colors.primary,
-  },
-  address: { fontFamily: FontFamily.medium, fontSize: 13, color: "#7e7e7e" },
+  address: { marginTop: 14, lineHeight: 20, fontFamily: FontFamily.medium, fontSize: 13, color: "#7e7e7e" },
 });

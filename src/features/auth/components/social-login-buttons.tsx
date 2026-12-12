@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Colors, Radius } from '@/constants/theme';
 
-import type { OAuthProvider } from '../auth-service';
+import { OAUTH_ENABLED, type OAuthProvider } from '../auth-service';
 
 type Props = {
   onPress: (provider: OAuthProvider) => void;
@@ -14,9 +14,10 @@ const ICON = 31;
 
 /** Figma 3:52 — Google(흰 원 + 회색 테두리) / Kakao(노란 원) 43×43, 두 버튼 사이 148px 폭 */
 export function SocialLoginButtons({ onPress, disabled }: Props) {
+  if (!OAUTH_ENABLED.google && !OAUTH_ENABLED.kakao) return null;
   return (
     <View style={styles.row}>
-      <Pressable
+      {OAUTH_ENABLED.google && <Pressable
         accessibilityRole="button"
         accessibilityLabel="Google로 로그인"
         disabled={disabled}
@@ -31,9 +32,9 @@ export function SocialLoginButtons({ onPress, disabled }: Props) {
             contentFit="fill"
           />
         </View>
-      </Pressable>
+      </Pressable>}
 
-      <Pressable
+      {OAUTH_ENABLED.kakao && <Pressable
         accessibilityRole="button"
         accessibilityLabel="카카오로 로그인"
         disabled={disabled}
@@ -47,7 +48,7 @@ export function SocialLoginButtons({ onPress, disabled }: Props) {
             contentFit="fill"
           />
         </View>
-      </Pressable>
+      </Pressable>}
     </View>
   );
 }
@@ -56,7 +57,7 @@ const styles = StyleSheet.create({
   row: {
     width: 148,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'center', gap: 36,
     alignSelf: 'center',
   },
   circle: {

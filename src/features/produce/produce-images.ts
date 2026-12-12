@@ -5,6 +5,9 @@
  */
 const produceImages: Record<string, number> = {
   // 과일 (가격 데이터의 과일 17종 전부)
+  감: require("../../../assets/images/food/감.png"),
+  용과: require("../../../assets/images/food/용과.png"),
+  양상추: require("../../../assets/images/food/양상추.png"),
   감귤: require("../../../assets/images/food/감귤.png"),
   단감: require("../../../assets/images/food/단감.png"),
   레몬: require("../../../assets/images/food/레몬.png"),
@@ -65,5 +68,8 @@ const produceImages: Record<string, number> = {
 
 /** 사진이 없는 품목이면 undefined 를 돌려줍니다. */
 export function getProduceImage(itemName: string): number | undefined {
-  return produceImages[itemName];
+  const key = itemName.trim();
+  if (Object.prototype.hasOwnProperty.call(produceImages, key)) return produceImages[key];
+  const base = key.replace(/\s*\([^()]*\)$/, "").trim();
+  return Object.prototype.hasOwnProperty.call(produceImages, base) ? produceImages[base] : undefined;
 }

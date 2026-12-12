@@ -1,3 +1,4 @@
+import { koreanDate } from '@/features/forecast/produce-forecast';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -32,10 +33,19 @@ export default function ForecastScreen() {
 
   const search = async () => {
     if (!query.trim()) return setError('검색할 상품명을 입력해 주세요.');
-    setLoading(true); setError(null);
-    try { setResults(await searchPriceForecasts(query)); setSearched(true); }
-    catch { setError('예측 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'); }
-    finally { setLoading(false); }
+    setLoading(true);
+    setError(null);
+    setSearched(false);
+    setResults([]);
+    try {
+      const rows = await searchPriceForecasts(query);
+      setResults(rows.filter(row => row.predictedFor.slice(0, 7) >= koreanDate().slice(0, 7)));
+      setSearched(true);
+    } catch {
+      setError('예측 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -47,7 +57,7 @@ export default function ForecastScreen() {
         <Text style={styles.title}>가격 예측</Text>
         <Text style={styles.description}>과거 같은 시기의 가격 변화로 다음 조사 시점의 예상가격을 보여드려요.</Text>
       </View>
-      <TextField value={query} onChangeText={setQuery} placeholder="예: 배추, 우유, 라면" returnKeyType="search" onSubmitEditing={search} />
+      <TextField editable={!loading} value={query} onChangeText={setQuery} placeholder="예: 우유, 라면" returnKeyType="search" onSubmitEditing={search} />
       <PrimaryButton title="예상가격 확인" loading={loading} onPress={search} />
       <FormMessage tone="error" message={error} />
       {searched && !loading && results.length === 0 ? (

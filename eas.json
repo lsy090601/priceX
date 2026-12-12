@@ -9,15 +9,15 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_SUPABASE_URL": "https://gxgpxwdifzxvqvswztrm.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_j9Y2tQid6KAqTZ7V_F7l1A_ca3tZPKd"
+        "EXPO_PUBLIC_SUPABASE_URL": "https://gvtfwdnveoljzhxppqxt.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_4k0yVlzdPpAVqwLqofuCsw_9wWiYVOc"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_SUPABASE_URL": "https://gxgpxwdifzxvqvswztrm.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_j9Y2tQid6KAqTZ7V_F7l1A_ca3tZPKd"
+        "EXPO_PUBLIC_SUPABASE_URL": "https://gvtfwdnveoljzhxppqxt.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_4k0yVlzdPpAVqwLqofuCsw_9wWiYVOc"
       }
     }
   }

@@ -4,7 +4,7 @@
 
 - 앱: Expo(React Native) · TypeScript · Expo Router
 - 백엔드: Supabase(Auth, 가격 DB)
-- 가격 데이터: 한국소비자원 참가격 월간 공개 자료
+- 가격 데이터: 한국소비자원 참가격 월간 자료와 aT 과일·채소 소매 조사 자료
 
 ## 앱 시작하기
 
@@ -47,6 +47,9 @@ Supabase 테이블과 읽기 전용 검색 함수는 `supabase/migrations/`에 �
 
 ```powershell
 python -m unittest discover -s tests -v
+node --test scripts/test_app_logic.mjs
+node scripts/test_purchase_advice.mjs
+# 가격 적재 후 서버 설정이 있는 환경에서만 실행
 python scripts/test_price_rpc.py
 npx tsc --noEmit
 npm run lint
@@ -69,7 +72,7 @@ supabase/drafts/            # 실행 전 검토할 SQL 초안
 
 1. Project Settings → API Keys에서 Project URL과 Publishable key를 `.env.local`에 입력합니다.
 2. Authentication → Sign In / Providers → Email에서 이메일 확인을 켜고 최소 비밀번호 길이를 8자로 설정합니다.
-3. Authentication → URL Configuration에 `pricex://**`와 개발용 `exp://**`를 추가합니다.
+3. Authentication → URL Configuration에 `pricex://auth/callback`과 `pricex://auth/reset`을 등록합니다. Expo Go에서 테스트할 때는 개발 기기의 실제 콜백·재설정 주소도 추가합니다.
 4. 실제 서비스 전에는 Authentication → Emails → SMTP Settings에서 자체 SMTP를 연결합니다.
 5. 소셜 로그인 제공자 설정이 끝난 뒤 해당 `EXPO_PUBLIC_AUTH_*_ENABLED` 값을 `true`로 바꿉니다.
 
@@ -77,13 +80,21 @@ supabase/drafts/            # 실행 전 검토할 SQL 초안
 
 ## 자동 수집
 
-`.github/workflows/sync-prices.yml`은 수동 실행과 매월 15일 오전 7시(한국 시간) 실행을 지원합니다. 저장소 Secrets에는 다음 값을 등록해야 합니다.
+`.github/workflows/sync-prices.yml`은 한국 시간으로 매일 19시 17분에 신선식품을, 매월 15일 7시 17분에 참가격을 수집합니다. GitHub Actions에서 `produce`, `packaged`, `both`를 선택해 수동 실행할 수도 있습니다. 저장소 Actions Secrets에 다음 세 값을 등록합니다.
 
 - `DATA_GO_KR_SERVICE_KEY`
 - `SUPABASE_URL`
 - `SUPABASE_SECRET_KEY`
 
-현재 참가격 API 주소는 2026년 9월 자료에 고정되어 있으므로 새 월 자료가 발행되면 `CHAMGAGE_API_URL`을 갱신해야 합니다.
+참가격은 ODCloud 명세에서 날짜가 가장 최근인 경로를 선택합니다. 명세 형식이 바뀌면 저장소 Actions Variables의 `CHAMGAGE_API_URL`에 공공데이터포털의 최신 참가격 API 주소를 지정합니다. 고정 주소를 해제하려면 해당 변수를 비웁니다.
+
+## 새 프로젝트 초기화
+
+1. 빈 Supabase 프로젝트에 `supabase/migrations/`의 SQL 12개를 파일명 순서대로 한 번만 적용합니다. `drafts`는 제외합니다. 기존 회원과 장바구니는 별도 백업이 있어야 이전할 수 있습니다.
+2. 앱의 `.env.local`과 `eas.json`의 preview, production 설정을 동일한 프로젝트의 URL과 publishable 키로 맞춥니다. 기존 앱은 재빌드가 필요합니다.
+3. 인증 리디렉션 주소와 서버 전용 환경 변수를 설정합니다. 서버 키는 앱에 넣지 않습니다.
+4. `python scripts/refresh_prices.py produce`로 신선식품을 수집합니다. 아래의 과거 통계 CSV를 적재하고 `python scripts/refresh_prices.py packaged`를 실행하면 참가격 수집 후 예측을 갱신합니다. 과거 자료가 부족하면 수집이 성공해도 예측 단계에서 오류가 표시됩니다.
+5. `python scripts/test_price_rpc.py`로 실제 조사 자료의 검색과 구매 추천을 확인합니다.
 
 ## AI 구매 조언
 
@@ -91,11 +102,12 @@ AI 조언은 `Expo 앱 → Supabase Edge Function → Gemini API` 순서로 호�
 Gemini 키는 앱 환경 변수에 넣지 않고 Supabase 프로젝트의 Edge Function Secret으로 설정합니다.
 
 ```bash
-npx supabase secrets set GEMINI_API_KEY=your_key GEMINI_MODEL=gemini-3.8-flash
+npx supabase secrets set GEMINI_API_KEY=your_key GEMINI_MODEL=your_model
 npx supabase functions deploy purchase-advice
+npx supabase functions deploy read-price-tag
 ```
 
-함수가 배포되지 않았거나 Gemini 호출에 실패하면 앱은 계산 기반 조언을 대신 표시합니다. AI는 서버에서 계산한 가격·비율·판매점·절약액을 전달받아 설명만 작성합니다.
+함수가 배포되지 않았거나 Gemini 호출에 실패하면 앱은 계산 기반 조언을 대신 표시합니다. 홈과 추천 화면은 전체 판매점의 상품별 최저가를 기본으로 사용합니다. 사용자가 조언을 요청할 때 앱에서 계산한 합계와 평균가 비교 요약을 전달합니다. 신선식품은 조사 평균가를 적용하고, 가격을 확인할 수 없는 항목은 합계에서 제외합니다.
 
 ## 가격 이력과 예측
 
@@ -106,7 +118,8 @@ npx supabase functions deploy purchase-advice
 python scripts/import_price_history.py "path/to/한국소비자원_생필품 가격 정보 상품별 통계_20241220.csv"
 ```
 
-최근 월 자료가 연속되면 최근 3개월의 월평균 변화량을 사용합니다. 중간 기간이 누락된 경우에는
-2020~2024년의 동일 월→다음 월 변동률 중앙값을 최신 가격에 적용하는 계절성 예측을 사용합니다.
-과거 전환 사례가 3회 미만이면 예측하지 않으며, 예측 변화는 최대 ±20%로 제한합니다. LSTM은 24개월 이상의
-연속 자료가 있고 이동평균 기준선보다 검증 오차가 10% 이상 낮을 때만 도입합니다.
+가공식품 자동 갱신은 과거 같은 달에서 다음 달로 넘어가는 가격 변동률의 중앙값을 사용합니다. 전환 사례가 3회 미만이면 예측하지 않으며 변화 폭은 ±20%로 제한합니다.
+
+신선식품은 조사일 기준 7일 뒤를 추정합니다. 주간 변동률과 월간 변동률의 주간 환산값을 평균한 뒤 절반만 반영하고 ±10%로 제한합니다. 조사일이 7일 이상 지났거나 비교값이 없으면 표시하지 않습니다. 이 계산 방식의 실제 오차는 누적된 조사 자료로 별도 검증해야 합니다.
+
+Node.js 24에서 `produce_prices`의 JSON 배열을 `data/produce.json`에 저장하고 `node scripts/evaluate_produce.mjs data/produce.json`을 실행하면 같은 품목·품종·등급·단위의 7일 후 실측값과 비교합니다. 출력은 예측 오차율과 가격이 그대로 유지된다고 가정한 경우의 오차율(MAPE)입니다.

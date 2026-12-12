@@ -16,6 +16,9 @@ import { Colors, FontFamily } from "@/constants/theme";
 import { getProduceImage } from "@/features/produce/produce-images";
 import { requireSupabase } from "@/lib/supabase/client";
 
+import { useAuth } from "@/features/auth/auth-provider";
+import { authStorage } from "@/lib/supabase/storage";
+
 const icons = {
   back: require("../../../assets/images/search/back.svg"),
   search: require("../../../assets/images/search/search-gray.svg"),
@@ -87,14 +90,26 @@ function formatDate(inspectedAt: string) {
 
 const MAX_RECENT = 5;
 
-/**
- * Figma 160:859 — 검색
- * 최근 검색어는 앱을 끄면 사라지는 임시 상태입니다. (저장소 연동 전)
- */
+function loadRecent(key: string) {
+  try {
+    const stored: unknown = JSON.parse(authStorage?.getItem(key) ?? "[]");
+    if (Array.isArray(stored)) return stored.filter((s): s is string => typeof s === "string").slice(0, MAX_RECENT);
+  } catch { /* 저장소 사용 불가 시 이번 화면에서만 유지 */ }
+  return [];
+}
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
-  const [recent, setRecent] = useState<string[]>([]);
+  const { user } = useAuth();
+  const recentKey = `pricex:recent:${user?.id}`;
+  const [recent, setRecent] = useState<string[]>(() => loadRecent(recentKey));
+  const updateRecent = (words: string[]) => {
+    setRecent(words);
+    try {
+      if (words.length) authStorage?.setItem(recentKey, JSON.stringify(words));
+      else authStorage?.removeItem(recentKey);
+    } catch { /* 이번 화면에서는 검색을 계속할 수 있어요. */ }
+  };
   // 마지막으로 검색이 끝난 검색어와 그 결과 (입력 중이면 keyword 와 달라서 로딩으로 취급)
   const [done, setDone] = useState<{
     keyword: string;
@@ -161,9 +176,7 @@ export default function SearchScreen() {
 
   const saveRecent = (word: string) => {
     if (!word) return;
-    setRecent((prev) =>
-      [word, ...prev.filter((w) => w !== word)].slice(0, MAX_RECENT),
-    );
+    updateRecent([word, ...recent.filter(w => w !== word)].slice(0, MAX_RECENT));
   };
 
   return (
@@ -202,7 +215,12 @@ export default function SearchScreen() {
 
       {recent.length > 0 && (
         <View style={styles.recent}>
-          <Text style={styles.recentLabel}>최근 검색어</Text>
+          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            <Text style={styles.recentLabel}>최근 검색어</Text>
+            <Pressable onPress={() => updateRecent([])} accessibilityRole="button" hitSlop={8}>
+              <Text style={styles.avg}>전체 삭제</Text>
+            </Pressable>
+          </View>
           <View style={styles.chips}>
             {recent.map((word) => (
               <Pressable
@@ -292,11 +310,9 @@ export default function SearchScreen() {
                     {up ? "올라갔어요" : "내려갔어요"}
                   </Text>
                 )}
-                {isStale(item.inspected_at) && (
-                  <Text style={styles.stale}>
-                    {formatDate(item.inspected_at)} 기준
-                  </Text>
-                )}
+                <Text style={styles.stale}>
+                  {formatDate(item.inspected_at)} 기준{isStale(item.inspected_at) ? " · 오래된 정보" : ""}
+                </Text>
               </View>
             </Pressable>
           );

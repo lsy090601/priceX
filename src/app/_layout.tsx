@@ -48,6 +48,7 @@ function RootNavigator() {
 
       {/* 이메일 인증 링크 / 소셜 로그인 딥링크는 상태와 관계없이 열려야 함 */}
       <Stack.Screen name="auth/callback" />
+      <Stack.Screen name="auth/reset" />
     </Stack>
   );
 }
