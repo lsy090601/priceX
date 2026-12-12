@@ -101,6 +101,14 @@ supabase/drafts/            # 실행 전 검토할 SQL 초안
 
 ## AI 구매 조언
 
+### 실서버 점검
+
+GitHub Actions의 `Sync public prices`에서 이 테스트가 포함된 브랜치와 `ai-test`를 선택합니다. 이 옵션은 수동 실행 전용입니다. 예약 수집이나 읽기 전용 `check`는 AI를 호출하지 않습니다.
+
+임시 회원 한 명을 생성해 로그인하고, 메일 발송 없이 복구 토큰을 확인한 뒤 비밀번호 변경과 재로그인을 검사합니다. 같은 계정으로 구매 조언과 양파 가격표 샘플을 전송하고 테스트 계정을 정리합니다. Gemini 요청 2건이 할당량에 반영될 수 있습니다. 로그에서 `cleanup-fixture HTTP 200`을 확인하세요. 기기에서 이메일 링크를 여는 동작과 실제 촬영은 별도로 확인합니다.
+
+### 호출 경로와 설정
+
 AI 조언은 `Expo 앱 → Supabase Edge Function → Gemini API` 순서로 호출합니다.
 Gemini 키는 앱 환경 변수에 넣지 않고 Supabase 프로젝트의 Edge Function Secret으로 설정합니다.
 

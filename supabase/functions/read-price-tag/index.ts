@@ -61,6 +61,29 @@ function normalize(raw: unknown): Reading {
   return { name, price, amount, unit };
 }
 
+// Do not log the provider response: it may contain project IDs or user input.
+function failureReason(body: unknown) {
+  const error = (body as { error?: { message?: string; details?: { reason?: string }[] } })?.error;
+  const message = String(error?.message ?? "");
+  const details = Array.isArray(error?.details) ? error.details : [];
+  const labels = [
+    "FREE_TIER_VERIFICATION_REQUIRED", "API_KEY_SERVICE_BLOCKED", "API_KEY_HTTP_REFERRER_BLOCKED",
+    "API_KEY_IP_ADDRESS_BLOCKED", "API_KEY_ANDROID_APP_BLOCKED", "API_KEY_IOS_APP_BLOCKED",
+    "API_KEY_INVALID", "API_KEY_EXPIRED", "API_KEY_REJECTED", "SERVICE_DISABLED",
+    "BILLING_DISABLED", "CONSUMER_INVALID", "IAM_PERMISSION_DENIED", "ACCESS_TOKEN_SCOPE_INSUFFICIENT",
+  ];
+  const reason = labels.find(label => details.some(d => d?.reason === label) || message.includes(label));
+  if (reason) return reason;
+  if (/leaked|compromised/i.test(message)) return "KEY_REPORTED_LEAKED";
+  if (/unrestricted|standard api key/i.test(message)) return "KEY_TYPE_RESTRICTED";
+  if (/suspended|project has been denied access/i.test(message)) return "PROJECT_RESTRICTED";
+  if (/verif(y|ication)/i.test(message)) return "VERIFICATION_REQUIRED";
+  if (/billing|paid tier/i.test(message)) return "BILLING_REQUIRED";
+  if (/service account/i.test(message)) return "SERVICE_ACCOUNT";
+  if (/model/i.test(message)) return "MODEL_ACCESS";
+  return "UNCLASSIFIED";
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS")
     return new Response("ok", { headers: corsHeaders });
@@ -82,7 +105,7 @@ Deno.serve(async (request) => {
   if (!user || user.status >= 500) return jsonResponse({ error: "Auth unavailable" }, 503);
   if (!user.ok) return jsonResponse({ error: "Sign in required" }, 401);
 
-  const apiKey = Deno.env.get("GEMINI_API_KEY");
+  const apiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
   if (!apiKey)
     return jsonResponse({ error: "AI service is not configured" }, 503);
 
@@ -167,7 +190,7 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "Price tag reading failed" }, 502);
   }
   if (!geminiResponse.ok) {
-    console.error("Gemini request failed", geminiResponse.status);
+    console.error("Gemini request failed", geminiResponse.status, failureReason(responseBody));
     return jsonResponse({ error: "Price tag reading failed" }, 502);
   }
 
