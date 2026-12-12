@@ -153,6 +153,11 @@ export default function FieldPriceCameraScreen() {
       )}
 
       {photo && (
+        <Text style={styles.disclosure}>
+          분석을 누르면 이 사진을 OpenAI에 보내요. 얼굴이나 개인정보가 보이면 다시 찍어 주세요.
+        </Text>
+      )}
+      {photo && (
         <View style={[styles.actions, { paddingBottom: bottom }]}>
           <Pressable
             style={[styles.button, styles.buttonGray]}
@@ -168,7 +173,7 @@ export default function FieldPriceCameraScreen() {
             disabled={analyzing}
             accessibilityRole="button"
           >
-            <Text style={styles.buttonText}>분석 하기</Text>
+            <Text style={styles.buttonText}>분석하기</Text>
           </Pressable>
         </View>
       )}
@@ -238,6 +243,7 @@ const styles = StyleSheet.create({
   shutterOff: { opacity: 0.5 },
   shutterIcon: { width: 32, height: 32 },
 
+  disclosure: { color: "#4B5563", fontSize: 14, lineHeight: 21, paddingHorizontal: 20, paddingTop: 14 },
   actions: {
     position: "absolute",
     left: 0,

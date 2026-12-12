@@ -96,14 +96,19 @@ test("mixed basket totals exclude missing offers and respect quantities", () => 
   assert.equal(computePlan(sources, "mart").total, 5700);
   assert.equal(computePlan(sources, "convenience").total, 2400);
 });
-test("advice uses Gemini only on a valid response", async () => {
+test("advice preserves totals and falls back on missing or mismatched responses", async () => {
   const facts = {title:"장보기", summary:"계산 결과", actions:[], assessments:[], dataAsOf:null};
-  for (const [reply, expected] of [[null,"rules"],[{},"rules"],[facts,"gemini"]]) {
+  const valid = { ...facts, actions:["매장 할인 조건을 확인하세요."] };
+  for (const [reply, expected] of [[null,"rules"],[{},"rules"],[facts,"rules"],
+    [{...valid,summary:"잘못된 금액"},"rules"],[valid,"openai"]]) {
     const { explainAdvice } = load("advice/ai-advice-service", {
       "./purchase-advice": {},
-      "@/lib/supabase/client": { requireSupabase: () => ({functions: {invoke: async () => {
+      "@/lib/supabase/client": { requireSupabase: () => ({functions: {invoke: async (name, { body }) => {
+        assert.equal(name, "purchase-advice");
+        assert.equal(body.provider, "openai");
+        assert.ok(!("assessments" in body.facts));
         if (!reply) throw Error("offline");
-        return {data:{advice:reply}};
+        return {data:{provider:"openai", advice:reply}};
       }}}) },
     });
     assert.equal((await explainAdvice(facts)).source, expected);
@@ -127,8 +132,9 @@ test("camera sends JPEG to read-price-tag and handles unavailable service", asyn
       calls++;
       assert.equal(name, "read-price-tag");
       assert.equal(options.body.mimeType, "image/jpeg");
+      assert.equal(options.body.provider, "openai");
       assert.ok(options.signal instanceof AbortSignal);
-      return calls === 1 ? {data:{reading:{name:"감자", price:1200}}} : {error: Error("offline")};
+      return calls === 1 ? {data:{provider:"openai",reading:{name:"감자", price:1200}}} : {error: Error("offline")};
     }}}) },
   });
   await assert.rejects(api.readPriceTag(""));

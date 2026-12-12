@@ -105,20 +105,21 @@ supabase/drafts/            # 실행 전 검토할 SQL 초안
 
 GitHub Actions의 `Sync public prices`에서 이 테스트가 포함된 브랜치와 `ai-test`를 선택합니다. 이 옵션은 수동 실행 전용입니다. 예약 수집이나 읽기 전용 `check`는 AI를 호출하지 않습니다.
 
-임시 회원 한 명을 생성해 로그인하고, 메일 발송 없이 복구 토큰을 확인한 뒤 비밀번호 변경과 재로그인을 검사합니다. 같은 계정으로 구매 조언과 양파 가격표 샘플을 전송하고 테스트 계정을 정리합니다. Gemini 요청 2건이 할당량에 반영될 수 있습니다. 로그에서 `cleanup-fixture HTTP 200`을 확인하세요. 기기에서 이메일 링크를 여는 동작과 실제 촬영은 별도로 확인합니다.
+임시 회원 한 명을 생성해 로그인하고, 메일 발송 없이 복구 토큰을 확인한 뒤 비밀번호 변경과 재로그인을 검사합니다. 같은 계정으로 구매 조언과 양파 가격표 샘플을 전송하고 테스트 계정을 정리합니다. OpenAI에 요청 2건을 보내며 API 사용료가 발생할 수 있습니다. 로그에서 `cleanup-fixture HTTP 200`을 확인하세요. 기기에서 이메일 링크를 여는 동작과 실제 촬영은 별도로 확인합니다.
 
 ### 호출 경로와 설정
 
-AI 조언은 `Expo 앱 → Supabase Edge Function → Gemini API` 순서로 호출합니다.
-Gemini 키는 앱 환경 변수에 넣지 않고 Supabase 프로젝트의 Edge Function Secret으로 설정합니다.
+AI 조언은 `Expo 앱 → Supabase Edge Function → OpenAI Responses API` 순서로 호출합니다.
+Supabase 대시보드의 Edge Functions → Secrets에 `OPENAI_API_KEY`를 설정합니다. 모델은 기본 `gpt-5.4-mini`이며 선택 사항인 `OPENAI_MODEL`로 바꿀 수 있습니다. 키는 앱과 GitHub에 넣지 않습니다. 두 함수는 `_shared/openai.ts`를 공유하므로 CLI로 배포할 때는 아래 두 명령을 모두 실행합니다.
 
 ```bash
-npx supabase secrets set GEMINI_API_KEY=your_key GEMINI_MODEL=your_model
 npx supabase functions deploy purchase-advice
 npx supabase functions deploy read-price-tag
 ```
 
-함수가 배포되지 않았거나 Gemini 호출에 실패하면 앱은 계산 기반 조언을 대신 표시합니다. 홈과 추천 화면은 전체 판매점의 상품별 최저가를 기본으로 사용합니다. 사용자가 조언을 요청할 때 앱에서 계산한 합계와 평균가 비교 요약을 전달합니다. 신선식품은 조사 평균가를 적용하고, 가격을 확인할 수 없는 항목은 합계에서 제외합니다.
+두 함수는 로그인과 본문의 `provider: "openai"` 값을 확인합니다. 이전 버전은 계산 안내와 가격 직접 입력을 사용하며 AI를 이용하려면 앱 업데이트가 필요합니다. 합계와 비교 결과는 앱의 계산값을 유지하고 AI는 별도의 팁만 작성합니다. 사진은 분석하기를 눌렀을 때만 전송합니다. API 요청에 `store: false`를 설정하며 함수 로그에는 입력이나 응답 본문을 기록하지 않습니다.
+
+함수가 배포되지 않았거나 OpenAI 호출에 실패하면 앱은 계산 기반 조언을 대신 표시합니다. 홈과 추천 화면은 전체 판매점의 상품별 최저가를 기본으로 사용합니다. 사용자가 조언을 요청할 때 앱에서 계산한 합계와 평균가 비교 요약을 전달합니다. 신선식품은 조사 평균가를 적용하고, 가격을 확인할 수 없는 항목은 합계에서 제외합니다.
 
 ## 가격 이력과 예측
 
@@ -166,4 +167,4 @@ Python 3.12와 Node.js 24에서 `python scripts/produce_history.py`를 실행하
 
 #### 운영 자료로 검증하기
 
-Node.js 24에서 `produce_prices`의 JSON 배열을 `data/produce.json`에 저장하고 `node scripts/evaluate_produce.mjs data/produce.json`을 실행하면 같은 품목·품종·등급·단위의 7일 후 실측값과 비교합니다. 출력은 예측 오차율과 가격이 그대로 유지된다고 가정한 경우의 오차율(MAPE)입니다. 일치하는 실측값이 없을 때 오차는 null입니다. Actions의 `check`는 최근 최대 10,000건으로 이 검사를 실행하며, 로그인 설정과 AI 함수의 OPTIONS 응답도 확인합니다. 실제 이메일 발송과 Gemini 호출은 하지 않습니다.
+Node.js 24에서 `produce_prices`의 JSON 배열을 `data/produce.json`에 저장하고 `node scripts/evaluate_produce.mjs data/produce.json`을 실행하면 같은 품목·품종·등급·단위의 7일 후 실측값과 비교합니다. 출력은 예측 오차율과 가격이 그대로 유지된다고 가정한 경우의 오차율(MAPE)입니다. 일치하는 실측값이 없을 때 오차는 null입니다. Actions의 `check`는 최근 최대 10,000건으로 이 검사를 실행하며, 로그인 설정과 AI 함수의 OPTIONS 응답도 확인합니다. 실제 이메일 발송과 OpenAI 호출은 하지 않습니다.

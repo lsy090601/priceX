@@ -39,15 +39,17 @@ export function PlanAdvice({ plan }: { plan: Plan }) {
   return (
     <View style={styles.card}>
       {result && <>
-        <Text style={styles.title}>{result.source === "gemini" ? "AI 장보기 조언" : "계산 기준 안내 · AI 연결 불가"}</Text>
+        <Text style={styles.title}>{result.source === "openai" ? "AI 장보기 조언" : "계산 기준 안내 · AI 연결 불가"}</Text>
         <Text style={styles.body}>{result.summary}</Text>
-        {result.actions.map((action, i) => <Text key={i} style={styles.body}>• {action}</Text>)}
+        {result.actions.map((action, i) => (
+          <Text key={i} style={styles.body}>{result.source === "openai" && i === 0 ? "AI 팁 · " : "• "}{action}</Text>
+        ))}
       </>}
-      {result?.source !== "gemini" && <>
+      {result?.source !== "openai" && <>
         <Pressable accessibilityRole="button" onPress={request} disabled={loading}>
           <Text style={styles.title}>{loading ? "조언을 작성하고 있어요…" : result ? "다시 시도하기" : "AI 장보기 조언 받기  →"}</Text>
         </Pressable>
-        <Text style={styles.body}>선택한 조건의 합계와 비교 요약만 Gemini에 보내요.</Text>
+        <Text style={styles.body}>조언을 요청하면 합계, 평균가 비교, 조사일과 구매 조건을 OpenAI에 보내요.</Text>
       </>}
     </View>
   );

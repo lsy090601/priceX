@@ -3,74 +3,139 @@ import fs from "node:fs";
 import { test } from "node:test";
 import ts from "typescript";
 
-// Exercise the deployed handlers without contacting users or billing Gemini.
-function handler(name, { user = 200, key = "mock", output, upstreamError } = {}) {
-  const source = fs.readFileSync(new URL("../supabase/functions/" + name + "/index.ts", import.meta.url), "utf8");
-  const js = ts.transpileModule(source, {
+const facts = { title: "장보기", summary: "양파 1kg이 2,300원이에요.", actions: ["할인 조건을 확인하세요."], dataAsOf: "2026-12-01" };
+const png = fs.readFileSync(new URL("../tests/fixtures/onion-1kg.png", import.meta.url)).toString("base64");
+const payloads = {
+  "purchase-advice": { provider: "openai", facts },
+  "read-price-tag": { provider: "openai", imageBase64: png, mimeType: "image/png" },
+};
+const tip = "포장마다 중량이 다를 수 있으니 같은 무게로 비교해 보세요.";
+function completion(output) {
+  return { status: "completed", output: [
+    { type: "reasoning" },
+    { type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(output) }] },
+  ] };
+}
+
+function transpile(path) {
+  const source = fs.readFileSync(new URL("../supabase/functions/" + path, import.meta.url), "utf8");
+  return ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
-  const env = { SUPABASE_URL: "https://example.test", SUPABASE_ANON_KEY: "public", GEMINI_API_KEY: key };
+}
+const common = transpile("_shared/openai.ts");
+const handlers = Object.fromEntries(Object.keys(payloads).map(name => [name, transpile(name + "/index.ts")]));
+
+// Run the real Deno entry points with a mock auth server and Responses API.
+function handler(name, { user = 200, key = " mock ", output, status = 200, anonymous = false } = {}) {
+  const env = { SUPABASE_URL: "https://example.test", SUPABASE_ANON_KEY: "public", OPENAI_API_KEY: key };
   let serve;
-  let calls = 0;
-  const logs = [];
+  const calls = [], logs = [], shared = {};
   const fakeFetch = async (url, init) => {
     if (url === env.SUPABASE_URL + "/auth/v1/user") {
       assert.equal(init.headers.Authorization, "Bearer demo");
-      return new Response("{}", { status: user });
+      return Response.json({ id: "fixture", is_anonymous: anonymous }, { status: user });
     }
-    calls++;
-    assert.match(url, /^https:\/\/generativelanguage\.googleapis\.com\//);
-    assert.equal(init.headers["x-goog-api-key"], "mock");
-    assert.equal(init.headers.Authorization, undefined);
-    if (upstreamError) return Response.json({ error: upstreamError }, { status: 403 });
-    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(output) }] } }] });
+    calls.push({ url, init, body: JSON.parse(init.body) });
+    if (output instanceof Error) throw output;
+    return Response.json(output ?? completion({ tip }), { status });
   };
-  Function("Deno", "fetch", "exports", "console", js)({
-    env: { get: name => env[name] }, serve: fn => { serve = fn; },
-  }, fakeFetch, {}, { error: (...parts) => logs.push(parts) });
+  Function("Deno", "fetch", "exports", "console", common)({
+    env: { get: k => env[k] }, serve: fn => { serve = fn; },
+  }, fakeFetch, shared, { error: (...parts) => logs.push(parts) });
+  Function("require", "exports", handlers[name])(path => {
+    assert.equal(path, "../_shared/openai.ts");
+    return shared;
+  }, {});
   return {
-    logs,
-    post: (data, signedIn = true) => serve(new Request("https://example.test", {
-      method: "POST", headers: signedIn ? { Authorization: "Bearer demo" } : {},
-      body: JSON.stringify(data),
+    calls, logs,
+    post: (data = payloads[name], signedIn = true, method = "POST") => serve(new Request("https://example.test", {
+      method, headers: signedIn ? { Authorization: "Bearer demo" } : {},
+      body: method === "POST" ? JSON.stringify(data) : undefined,
     })),
-    calls: () => calls,
   };
 }
 
-for (const name of ["purchase-advice", "read-price-tag"]) {
-  test(name + " logs a safe label without exposing provider content", async () => {
-    const api = handler(name, { key: " mock ", upstreamError: {
-      message: "private text", details: [{reason: "API_KEY_SERVICE_BLOCKED"}],
-    } });
-    const response = await api.post({ facts: {title:"A",summary:"B",actions:[]}, imageBase64:"abc" });
-    assert.equal(response.status, 502);
-    assert.doesNotMatch(await response.text(), /private text/);
-    assert.deepEqual(api.logs, [["Gemini request failed", 403, "API_KEY_SERVICE_BLOCKED"]]);
-  });
-  test(name + " blocks missing sessions, missing secrets and invalid input", async () => {
-    for (const [settings, signedIn, status] of [
+for (const name of Object.keys(payloads)) {
+  test(name + " requires a session, OpenAI opt-in, secret and valid input", async () => {
+    const {provider: _provider, ...legacy} = payloads[name];
+    for (const [settings, signedIn, status, body] of [
       [{}, false, 401], [{ user: 401 }, true, 401], [{ user: 503 }, true, 503],
-      [{ key: "" }, true, 503], [{}, true, 400],
+      [{ anonymous: true }, true, 401], [{ key: " " }, true, 503],
+      [{}, true, 400, legacy], [{}, true, 400, {provider:"openai"}],
     ]) {
       const api = handler(name, settings);
-      assert.equal((await api.post({}, signedIn)).status, status);
-      assert.equal(api.calls(), 0);
+      assert.equal((await api.post(body, signedIn)).status, status);
+      assert.equal(api.calls.length, 0);
+    }
+    const api = handler(name);
+    assert.equal((await api.post({}, false, "OPTIONS")).status, 200);
+    assert.equal((await api.post({}, false, "GET")).status, 405);
+    assert.equal(api.calls.length, 0);
+  });
+  test(name + " redacts upstream errors and never retries automatically", async () => {
+    for (const [status, code, label] of [[429, "insufficient_quota","insufficient_quota"], [401,"private","unknown"]]) {
+      const api = handler(name, { status, output: {error:{message:"private",code}} });
+      const response = await api.post();
+      assert.equal(response.status, 502);
+      assert.doesNotMatch(await response.text(), /private|mock/);
+      assert.deepEqual(api.logs, [["OpenAI request failed", status, label]]);
+      assert.equal(api.calls.length, 1);
+    }
+    const api = handler(name, { output: new Error("private") });
+    assert.equal((await api.post()).status, 504);
+    assert.doesNotMatch(JSON.stringify(api.logs), /private/);
+  });
+  test(name + " rejects refusal, incomplete and malformed results", async () => {
+    for (const output of [{...completion({tip}),status:"incomplete"}, {},
+      {status:"completed",output:[{type:"message",role:"assistant",content:[{type:"refusal"}]}]},
+      {status:"completed",output:[{type:"message",role:"assistant",content:[{type:"output_text",text:"{"}]}]}]) {
+      assert.equal((await handler(name,{output}).post()).status, 502);
     }
   });
 }
-test("authenticated advice returns the expected app response", async () => {
-  const facts = { title: "장보기", summary: "3,200원", actions: ["가격 확인"] };
-  const api = handler("purchase-advice", { output: facts });
-  const reply = await api.post({ facts });
-  assert.deepEqual(await reply.json(), { advice: facts });
-  assert.equal(api.calls(), 1);
+
+function checkRequest(api) {
+  assert.equal(api.calls.length, 1);
+  const [{url, init, body}] = api.calls;
+  assert.equal(url, "https://api.openai.com/v1/responses");
+  assert.deepEqual(init.headers, { Authorization:"Bearer mock", "Content-Type":"application/json" });
+  assert.equal(init.redirect, "error");
+  assert.equal(body.store, false);
+  assert.equal(body.text.format.type, "json_schema");
+  assert.equal(body.text.format.strict, true);
+  assert.equal(body.text.format.schema.additionalProperties, false);
+  assert.doesNotMatch(init.body, /demo|private|mock/);
+  return body.input[0].content;
+}
+
+test("AI adds a Korean tip without changing prices, dates or fixed shopping conditions", async () => {
+  const api = handler("purchase-advice");
+  const reply = await api.post({ provider:"openai", facts:{...facts,email:"private"} });
+  assert.deepEqual(await reply.json(), { provider:"openai", advice:{
+    title:facts.title, summary:facts.summary, actions:[tip,...facts.actions],
+  } });
+  assert.deepEqual(JSON.parse(checkRequest(api)[0].text), facts);
+  for (const invalid of ["", "9,999원에 사세요.", "private", "https://example.test/특가"]) {
+    assert.equal((await handler("purchase-advice",{output:completion({tip:invalid})}).post()).status, 502);
+  }
+  const bad = handler("purchase-advice");
+  assert.equal((await bad.post({provider:"openai",facts:{...facts,summary:"a".repeat(2001)}})).status,400);
+  assert.equal(bad.calls.length,0);
 });
-test("tag validation and photo response format", async () => {
-  const api = handler("read-price-tag", { output: { name: " 양파 ", price: 2300, amount: 1, unit: "kg" } });
-  assert.equal((await api.post({ imageBase64: "abc", mimeType: "text/plain" })).status, 400);
-  assert.equal((await api.post({ imageBase64: "a".repeat(5600001) })).status, 413);
-  const reply = await api.post({ imageBase64: "abc", mimeType: "image/jpeg" });
-  assert.deepEqual(await reply.json(), { reading: { name: "양파", price: 2300, amount: 1, unit: "kg" } });
-  assert.equal(api.calls(), 1);
+
+test("tag handles PNG input, rejects incompatible formats and normalizes output", async () => {
+  const api = handler("read-price-tag",{output:completion({name:" 양파 ",price:2300,amount:1,unit:"kg"})});
+  for (const extra of [{mimeType:"text/plain"},{mimeType:"image/jpeg"},{imageBase64:"abc"},{imageBase64:"a".repeat(5600001)}]) {
+    const response = await api.post({...payloads["read-price-tag"],...extra});
+    assert.ok([400,413].includes(response.status));
+  }
+  assert.equal(api.calls.length,0);
+  const reply = await api.post();
+  assert.deepEqual(await reply.json(),{provider:"openai",reading:{name:"양파",price:2300,amount:1,unit:"kg"}});
+  assert.equal(checkRequest(api)[1].image_url, "data:image/png;base64," + png);
+  const bad = handler("read-price-tag",{output:completion({name:" ",price:-1,amount:0,unit:"box"})});
+  const res = await bad.post({provider:"openai",imageBase64:"/9j/2Q=="});
+  assert.deepEqual((await res.json()).reading,{name:null,price:null,amount:null,unit:null});
+  assert.equal(checkRequest(bad)[1].image_url,"data:image/jpeg;base64,/9j/2Q==");
 });

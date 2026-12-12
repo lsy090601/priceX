@@ -57,9 +57,10 @@ export async function readPriceTag(
   try {
     const { data, error } = await requireSupabase().functions.invoke(
       "read-price-tag",
-      { body: { imageBase64, mimeType }, signal: controller.signal },
+      { body: { provider: "openai", imageBase64, mimeType }, signal: controller.signal },
     );
     if (error) throw error;
+    if (data?.provider !== "openai") throw new Error("Unexpected AI provider");
     return normalizeReading((data as { reading?: unknown } | null)?.reading);
   } finally {
     clearTimeout(timer);

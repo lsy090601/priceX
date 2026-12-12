@@ -73,22 +73,22 @@ async function run() {
       console.log("QA password recovery and new login passed");
     } catch { recordFailure(); }
     try {
-      const { advice } = await call("purchase-advice", "/functions/v1/purchase-advice", {
-        token, body: { facts },
+      const { advice, provider } = await call("purchase-advice", "/functions/v1/purchase-advice", {
+        token, body: { provider: "openai", facts },
       });
-      check(advice?.title?.trim() && advice.summary?.trim() &&
-        Array.isArray(advice.actions) && advice.actions.every(a => typeof a === "string"));
+      check(provider === "openai" && advice?.title === facts.title && advice.summary === facts.summary &&
+        Array.isArray(advice.actions) && /[가-힣]/.test(advice.actions[0]) && advice.actions.every(a => typeof a === "string"));
       const words = [advice.title, advice.summary, ...advice.actions].join(" ").replaceAll(",", "");
       check(/[가-힣]/.test(words) && words.includes("2300"));
       check((words.match(/\d+(?=\s*원)/g) ?? []).every(n => ["2300","2800","500"].includes(n)));
-      console.log("QA purchase-advice: Korean response with price 2300 passed");
+      console.log("QA purchase-advice: OpenAI Korean tip with original price 2300 passed");
     } catch { recordFailure(); }
     try {
-      const { reading } = await call("read-price-tag", "/functions/v1/read-price-tag", {
-        token, body: { imageBase64: fixture.toString("base64"), mimeType: "image/png" },
+      const { reading, provider } = await call("read-price-tag", "/functions/v1/read-price-tag", {
+        token, body: { provider: "openai", imageBase64: fixture.toString("base64"), mimeType: "image/png" },
       });
-      check(reading?.name === "양파" && reading.amount === 1 && reading.unit === "kg" && reading.price === 2300);
-      console.log("QA read-price-tag: onion, 1 kg, 2300 KRW passed");
+      check(provider === "openai" && reading?.name === "양파" && reading.amount === 1 && reading.unit === "kg" && reading.price === 2300);
+      console.log("QA read-price-tag: OpenAI onion, 1 kg, 2300 KRW passed");
     } catch { recordFailure(); }
   } finally {
     await call("cleanup-fixture", "/auth/v1/admin/users/" + account.id, {
@@ -98,7 +98,7 @@ async function run() {
 }
 
 if (process.argv[2] !== "--live") {
-  console.log("No requests sent. Use --live for a temporary account and two Gemini requests.");
+  console.log("No requests sent. Use --live for a temporary account and two OpenAI requests.");
 } else {
   try { await run(); } catch { recordFailure(); }
   if (failed) process.exitCode = 1;

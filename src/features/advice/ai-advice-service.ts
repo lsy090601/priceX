@@ -10,7 +10,7 @@ import {
 const AI_ADVICE_TIMEOUT_MS = 20_000;
 
 export type AiPurchaseAdvice = PurchaseAdvice & {
-  source: 'gemini' | 'rules';
+  source: 'openai' | 'rules';
 };
 
 type AiAdviceText = {
@@ -52,6 +52,7 @@ export async function explainAdvice(facts: PurchaseAdvice): Promise<AiPurchaseAd
   try {
     const { data, error } = await requireSupabase().functions.invoke('purchase-advice', {
       body: {
+        provider: 'openai',
         facts: {
           title: facts.title, summary: facts.summary,
           actions: facts.actions, dataAsOf: facts.dataAsOf,
@@ -59,9 +60,11 @@ export async function explainAdvice(facts: PurchaseAdvice): Promise<AiPurchaseAd
       },
       signal: controller.signal,
     });
-    if (error || !isAiAdviceText(data?.advice) || !data.advice.summary.trim()) return fallback;
+    if (error || data?.provider !== 'openai' || !isAiAdviceText(data.advice) ||
+        data.advice.summary !== facts.summary || data.advice.title !== facts.title ||
+        !data.advice.actions[0]?.trim()) return fallback;
     const { title, summary, actions } = data.advice;
-    return { ...facts, title, summary, actions, source: 'gemini' };
+    return { ...facts, title, summary, actions, source: 'openai' };
   } catch {
     return fallback;
   } finally {
