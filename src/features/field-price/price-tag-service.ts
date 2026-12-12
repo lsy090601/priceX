@@ -30,7 +30,7 @@ export function normalizeReading(raw: unknown): PriceTagReading {
       : null;
   return {
     name,
-    price: price === null ? null : Math.round(price),
+    price: price === null || price < 1 ? null : Math.round(price),
     amount: num(value.amount, 100_000),
     unit,
   };
@@ -51,10 +51,17 @@ export async function readPriceTag(
   imageBase64: string,
   mimeType = "image/jpeg",
 ): Promise<PriceTagReading> {
-  const { data, error } = await requireSupabase().functions.invoke(
-    "read-price-tag",
-    { body: { imageBase64, mimeType } },
-  );
-  if (error) throw error;
-  return normalizeReading((data as { reading?: unknown } | null)?.reading);
+  if (!imageBase64 || imageBase64.length > 5_600_000) throw new Error("Invalid image size");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 35_000);
+  try {
+    const { data, error } = await requireSupabase().functions.invoke(
+      "read-price-tag",
+      { body: { imageBase64, mimeType }, signal: controller.signal },
+    );
+    if (error) throw error;
+    return normalizeReading((data as { reading?: unknown } | null)?.reading);
+  } finally {
+    clearTimeout(timer);
+  }
 }

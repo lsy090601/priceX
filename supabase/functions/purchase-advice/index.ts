@@ -31,6 +31,21 @@ Deno.serve(async (request) => {
   if (request.method !== "POST")
     return jsonResponse({ error: "Method not allowed" }, 405);
 
+  // A public project key alone must never start a billable Gemini call.
+  const authorization = request.headers.get("Authorization");
+  if (!authorization?.startsWith("Bearer "))
+    return jsonResponse({ error: "Sign in required" }, 401);
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!url || !anon) return jsonResponse({ error: "Auth unavailable" }, 503);
+  const user = await fetch(url + "/auth/v1/user", {
+    headers: { Authorization: authorization, apikey: anon },
+    signal: AbortSignal.timeout(4000),
+    redirect: "error",
+  }).catch(() => null);
+  if (!user || user.status >= 500) return jsonResponse({ error: "Auth unavailable" }, 503);
+  if (!user.ok) return jsonResponse({ error: "Sign in required" }, 401);
+
   const apiKey = Deno.env.get("GEMINI_API_KEY");
   if (!apiKey)
     return jsonResponse({ error: "AI service is not configured" }, 503);
@@ -93,8 +108,8 @@ Deno.serve(async (request) => {
         },
       }),
     },
-  ).catch((error: unknown) => {
-    console.error("Gemini request timed out or failed", model, error);
+  ).catch(() => {
+    console.error("Gemini request timed out or failed", model);
     return null;
   });
   if (!geminiResponse) {
@@ -111,7 +126,7 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "AI advice generation failed" }, 502);
   }
   if (!geminiResponse.ok) {
-    console.error("Gemini request failed", geminiResponse.status, responseBody);
+    console.error("Gemini request failed", geminiResponse.status);
     return jsonResponse({ error: "AI advice generation failed" }, 502);
   }
 
