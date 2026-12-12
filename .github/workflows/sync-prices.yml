@@ -4,7 +4,7 @@ on:
     inputs:
       source:
         type: choice
-        options: [both, produce, packaged, check]
+        options: [both, produce, packaged, check, history]
         default: both
   schedule:
     - cron: '17 10 * * *' # 매일 한국 시간 19:17
@@ -18,6 +18,7 @@ jobs:
       matrix:
         source: >-
           ${{ fromJSON(
+            inputs.source == 'history' && '["history"]' ||
             inputs.source == 'check' && '["check"]' ||
             (github.event.schedule == '17 10 * * *' || inputs.source == 'produce') && '["produce"]' ||
             (github.event.schedule == '17 22 14 * *' || inputs.source == 'packaged') && '["packaged"]' ||
@@ -40,8 +41,14 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           CHAMGAGE_API_URL: ${{ vars.CHAMGAGE_API_URL }}
         run: python scripts/check_price_access.py
+      - name: Restore historical averages (manual)
+        if: matrix.source == 'history'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python scripts/import_price_history.py --snapshot --batch-size 1000
       - name: Collect and refresh prices
-        if: matrix.source != 'check'
+        if: matrix.source == 'produce' || matrix.source == 'packaged'
         env:
           DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}

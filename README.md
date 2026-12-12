@@ -93,7 +93,7 @@ supabase/drafts/            # 실행 전 검토할 SQL 초안
 1. 빈 Supabase 프로젝트에 `supabase/migrations/`의 SQL 12개를 파일명 순서대로 한 번만 적용합니다. `drafts`는 제외합니다. 기존 회원과 장바구니는 별도 백업이 있어야 이전할 수 있습니다.
 2. 앱의 `.env.local`과 `eas.json`의 preview, production 설정을 동일한 프로젝트의 URL과 publishable 키로 맞춥니다. 기존 앱은 재빌드가 필요합니다.
 3. 인증 리디렉션 주소와 서버 전용 환경 변수를 설정합니다. 서버 키는 앱에 넣지 않습니다.
-4. `python scripts/refresh_prices.py produce`로 신선식품을 수집합니다. 아래의 과거 통계 CSV를 적재하고 `python scripts/refresh_prices.py packaged`를 실행하면 참가격 수집 후 예측을 갱신합니다. 과거 자료가 부족하면 수집이 성공해도 예측 단계에서 오류가 표시됩니다.
+4. `python scripts/refresh_prices.py produce`로 신선식품을 수집합니다. Actions에서 `history`를 한 번 실행해 과거 통계를 복원한 뒤 `python scripts/refresh_prices.py packaged`를 실행하면 참가격 수집 후 예측을 갱신합니다. 과거 자료가 부족하면 수집이 성공해도 예측 단계에서 오류가 표시됩니다.
 5. `python scripts/test_price_rpc.py`로 실제 조사 자료의 검색과 구매 추천을 확인합니다.
 
 ## AI 구매 조언
@@ -112,6 +112,10 @@ npx supabase functions deploy read-price-tag
 ## 가격 이력과 예측
 
 상품별 평균가격 이력은 매장별 최신 가격과 분리해 `product_price_history`에 저장합니다.
+[한국소비자원 생필품 가격 정보 상품별 통계](https://www.data.go.kr/data/15143890/fileData.do)의 2020~2024년 공개 자료를 `data/chamgage_2020_2024.csv`에 상품별로 정리했습니다. 첫 열은 상품명, 나머지는 조사 날짜별 평균 판매가격(원)입니다. 빈칸은 조사가 없는 경우입니다. 원본 42,066건의 상품명, 조사일, 평균가격을 보존합니다.
+
+Actions에서 `history`를 선택하거나 `python scripts/import_price_history.py --snapshot`을 실행하면 과거 자료만 복원합니다. 완료 후 `packaged`를 실행하면 최신 자료와 함께 다음 달 가격을 계산합니다. 이력은 상품명, 조사일, 출처가 같은 행을 갱신합니다.
+
 공공데이터포털에서 받은 CP949 CSV는 다음 명령으로 검증한 뒤 중복 없이 업로드합니다.
 
 ```bash

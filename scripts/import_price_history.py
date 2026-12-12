@@ -6,6 +6,8 @@ import argparse
 import csv
 import json
 import os
+import time
+from datetime import date
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -45,6 +47,36 @@ def read_rows(path: Path) -> list[dict[str, object]]:
     return rows
 
 
+SNAPSHOT = Path(__file__).resolve().parents[1] / "data" / "chamgage_2020_2024.csv"
+
+
+def read_snapshot(path: Path = SNAPSHOT) -> list[dict[str, object]]:
+    """Expand the KCA survey matrix. Blank cells mean no observation."""
+    rows = []
+    products = set()
+    with path.open(encoding="utf-8", newline="") as handle:
+        reader = csv.reader(handle)
+        name, *dates = next(reader)
+        if name != "product_name" or sorted(set(dates)) != dates or len(dates) != 174:
+            raise ValueError("Invalid survey columns")
+        if any(not 2020 <= date.fromisoformat(day).year <= 2024 for day in dates):
+            raise ValueError("Unexpected survey date")
+        for product, *values in reader:
+            if not product.strip() or product in products or len(values) != len(dates):
+                raise ValueError("Invalid or duplicate product")
+            products.add(product)
+            for day, value in zip(dates, values):
+                if not value:
+                    continue
+                if int(value) <= 0:
+                    raise ValueError("Invalid price")
+                rows.append({"product_name": product, "inspected_at": day,
+                             "average_price": int(value), "source": "chamgage_product_statistics"})
+    if len(rows) != 42066 or len(products) != 495:
+        raise ValueError("Incomplete survey snapshot")
+    return rows
+
+
 def upsert(rows: list[dict[str, object]], batch_size: int) -> None:
     url = os.environ["SUPABASE_URL"].rstrip("/")
     key = os.environ["SUPABASE_SECRET_KEY"]
@@ -54,7 +86,6 @@ def upsert(rows: list[dict[str, object]], batch_size: int) -> None:
     )
     headers = {
         "apikey": key,
-        "Authorization": f"Bearer {key}",
         "Content-Type": "application/json",
         "Prefer": "resolution=merge-duplicates,return=minimal",
     }
@@ -66,23 +97,32 @@ def upsert(rows: list[dict[str, object]], batch_size: int) -> None:
             headers=headers,
             method="POST",
         )
-        try:
-            with urllib.request.urlopen(request, timeout=60) as response:
-                if response.status not in (200, 201):
-                    raise RuntimeError(f"Supabase HTTP {response.status}")
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"Supabase HTTP {exc.code}: {detail}") from exc
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(request, timeout=60) as response:
+                    if response.status not in (200, 201, 204):
+                        raise RuntimeError(f"Supabase HTTP {response.status}")
+                break
+            except OSError as exc:
+                code = getattr(exc, "code", None)
+                if attempt == 2 or code not in (None, 429, 500, 502, 503, 504):
+                    raise RuntimeError(f"History upload failed at row {offset + 1}: "
+                                       f"{code or type(exc).__name__}") from None
+                time.sleep(2 ** attempt)
         print(f"Saved {min(offset + batch_size, len(rows))}/{len(rows)}", flush=True)
 
 
 def main() -> None:
     load_local_env()
     parser = argparse.ArgumentParser()
-    parser.add_argument("csv_path", type=Path)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("csv_path", type=Path, nargs="?")
+    source.add_argument("--snapshot", action="store_true")
     parser.add_argument("--batch-size", type=int, default=500)
     args = parser.parse_args()
-    rows = read_rows(args.csv_path)
+    if args.batch_size <= 0:
+        parser.error("--batch-size must be positive")
+    rows = read_snapshot() if args.snapshot else read_rows(args.csv_path)
     print(f"Validated {len(rows)} rows")
     upsert(rows, args.batch_size)
 
