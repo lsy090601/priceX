@@ -22,7 +22,11 @@ for (const row of rows) {
   error += Math.abs(forecast.predictedPrice - actual) / actual;
   unchanged += Math.abs(row.price - actual) / actual;
 }
-if (!matched) throw new Error("No matching next-week observations for the same product and unit");
+if (!matched) {
+  console.log(JSON.stringify({matched, predictions, forecastMAPE: null, unchangedMAPE: null,
+    reason: "No matching next-week observations for the same product and unit"}));
+  process.exit(0);
+}
 console.log(JSON.stringify({
   matched, predictions,
   forecastMAPE: Number((100 * error / matched).toFixed(2)),

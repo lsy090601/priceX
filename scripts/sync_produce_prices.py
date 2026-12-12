@@ -6,7 +6,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 API_URL = 'https://apis.data.go.kr/B552845/recent/price'
@@ -15,6 +15,16 @@ RETAIL = '소매'
 # 식량작물로 분류되지만 장보기에서는 채소처럼 쓰이는 품목 (채소류로 저장)
 VEGETABLE_LIKE = {'감자', '고구마'}
 PAGE_SIZE = 1000
+KST = timezone(timedelta(hours=9))
+
+
+def report_survey(day, today):
+    age = (today - date.fromisoformat(day)).days
+    if age < 0:
+        raise SystemExit("Unexpected future produce survey date")
+    print(f"Latest produce survey: {day} ({age} days old)")
+    if age >= 7:
+        print(f"::warning::Latest survey is {day}. Fresh produce forecasts require data under 7 days old.")
 
 
 def load_local_env():
@@ -126,7 +136,7 @@ def main():
     valid = [r['inspected_at'] for r in rows if (r['price'] or 0) > 0]
     if not valid:
         raise SystemExit('No valid produce prices. Check source data.')
-    print(f'Latest produce survey: {max(valid)}')
+    report_survey(max(valid), datetime.now(KST).date())
     if args.dry_run:
         return
     url = os.environ.get('SUPABASE_URL', '').rstrip('/')

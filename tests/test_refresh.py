@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,6 +17,16 @@ ENV = {"SUPABASE_URL": "https://example.test", "SUPABASE_SECRET_KEY": "fake",
 
 
 class RefreshTest(unittest.TestCase):
+    @patch('builtins.print')
+    def test_survey_age(self, output):
+        today = date(2026, 12, 12)
+        sync_produce_prices.report_survey('2026-12-06', today)
+        self.assertEqual(output.call_count, 1)
+        sync_produce_prices.report_survey('2026-12-05', today)
+        self.assertIn('::warning::', output.call_args.args[0])
+        with self.assertRaisesRegex(SystemExit, 'future'):
+            sync_produce_prices.report_survey('2026-12-13', today)
+
     def test_latest_release(self):
         paths = {
             '/15083256/v1/uddi:abc': {'get': {'summary': '가격 정보_20261130'}},

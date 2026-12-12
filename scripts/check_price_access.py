@@ -1,11 +1,15 @@
 """Check both Supabase credentials without modifying prices or exposing keys."""
 import json
 import os
+import subprocess
+import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
 from chamgage import load_local_env
 from pricex.chamgage_client import discover_endpoint
+from sync_produce_prices import KST, report_survey
+from datetime import datetime
 
 
 def request(base, path, key, body=None):
@@ -64,6 +68,49 @@ def verify_app_prices(url, server, public):
         print("Skipping prediction lookup: no forecasts yet.")
 
 
+def evaluate_recent_produce(url, server):
+    """Use the app's own formula. Only aggregated results are logged."""
+    columns = "item_code,variety_code,grade_code,unit,unit_size,inspected_at,price,price_1w_ago,price_1m_ago"
+    rows = []
+    # Bound the check to the 10,000 most recent observations.
+    while len(rows) < 10000:
+        batch = request(url, f"produce_prices?select={columns}&order=inspected_at.desc,id.desc"
+                             f"&limit=500&offset={len(rows)}", server)
+        if not batch:
+            break
+        rows.extend(batch)
+    dates = sorted({r["inspected_at"] for r in rows})
+    print(f"Produce sample: {len(rows)} rows, {len(dates)} survey days")
+    if not dates:
+        return
+    report_survey(dates[-1], datetime.now(KST).date())
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "observations.json"
+        path.write_text(json.dumps(rows), encoding="utf-8")
+        subprocess.run(["node", "--experimental-strip-types",
+                        str(Path(__file__).with_name("evaluate_produce.mjs")), str(path)],
+                       env={k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "TEMP", "TMP")
+                            if k in os.environ}, check=True)
+
+
+def check_public_services(url, public):
+    """Check availability only. No user account, emails, photos or AI requests."""
+    for path in ["auth/v1/settings", "functions/v1/purchase-advice", "functions/v1/read-price-tag"]:
+        auth = path.startswith("auth/")
+        req = urllib.request.Request(url + "/" + path, headers={"apikey": public},
+                                     method="GET" if auth else "OPTIONS")
+        try:
+            with urllib.request.urlopen(req, timeout=20) as response:
+                status = response.status
+                if auth:
+                    print("Email provider enabled:", json.load(response).get("external", {}).get("email"))
+        except urllib.error.HTTPError as exc:
+            status = exc.code
+        except (OSError, ValueError):
+            status = "unavailable"
+        print(f"{path}: {status}")
+
+
 def main():
     load_local_env()
     cfg = json.loads((Path(__file__).resolve().parents[1] / "eas.json").read_text(encoding="utf-8"))
@@ -84,6 +131,8 @@ def main():
         print(f"{name}: OK")
     verify_app_prices(url, server, public)
     print("Supabase collector and app checks passed.")
+    evaluate_recent_produce(url, server)
+    check_public_services(url, public)
     if not os.environ.get("CHAMGAGE_API_URL"):
         print("Latest catalog endpoint:", discover_endpoint(25))
 
