@@ -35,3 +35,54 @@ jobs:
           node scripts/test_forecast_sql.mjs
           node scripts/test_checklist_sql.mjs
           node scripts/test_produce_search_sql.mjs
+
+  deploy-web:
+    name: Deploy PriceX web to production
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'lsy090601/priceX'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: pricex-production-web
+      cancel-in-progress: false
+    env:
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Skip superseded commits and old reruns
+        id: head
+        run: |
+          latest=$(git ls-remote --exit-code origin refs/heads/main)
+          if [[ "${latest%%[[:space:]]*}" == "$GITHUB_SHA" ]]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        if: steps.head.outputs.current == 'true'
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Prepare the CLI and committed sources
+        if: steps.head.outputs.current == 'true'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/cli" --ignore-scripts --no-audit --no-fund --no-save vercel@69.1.0
+          mkdir "$RUNNER_TEMP/site"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/site"
+      - name: Authenticate to Vercel using GitHub OIDC
+        if: steps.head.outputs.current == 'true'
+        uses: vercel/authenticate-cli-action@1d60c0e74a487523ecfe0345df7d8045e187d70a # v1.0.0
+        with:
+          team: ${{ vars.VERCEL_ORG_ID }}
+      - name: Deploy and verify public routes
+        if: steps.head.outputs.current == 'true'
+        run: |
+          "$RUNNER_TEMP/cli/node_modules/.bin/vercel" deploy "$RUNNER_TEMP/site" --prod --yes \
+            --meta "githubCommitSha=$GITHUB_SHA" --meta "githubCommitRef=main"
+          for path in / /login /auth/callback /auth/reset; do
+            curl --fail --silent --show-error --retry 3 --max-time 30 "https://pricex-two.vercel.app$path" | grep -q '/_expo/static/js/web/'
+          done

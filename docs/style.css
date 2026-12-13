@@ -13,6 +13,9 @@ table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 15px; 
 th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
 th { background: rgba(0,117,41,0.08); }
 .status { color: var(--muted); font-size: 14px; }
+.open-app { display: inline-block; background: var(--green); color: var(--bg); padding: 10px 20px;
+  border-radius: 10px; font-weight: 700; text-decoration: none; }
+.open-app:hover, .open-app:focus-visible { text-decoration: underline; }
 .links { display: flex; gap: 16px; margin: 24px 0; flex-wrap: wrap; }
 .meta { color: var(--muted); font-size: 14px; }
 footer { margin-top: 40px; color: var(--muted); font-size: 14px; }

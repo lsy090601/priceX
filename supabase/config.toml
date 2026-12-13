@@ -1,0 +1,7 @@
+project_id = "pricex"
+
+[functions.purchase-advice]
+verify_jwt = true
+
+[functions.read-price-tag]
+verify_jwt = true

@@ -6,6 +6,15 @@
 - 백엔드: Supabase(Auth, 가격 DB)
 - 가격 데이터: 한국소비자원 참가격 월간 자료와 aT 과일·채소·식량작물·특용작물·수산물 소매 조사 자료
 
+## 운영 웹과 배포
+
+[PriceX 앱 열기](https://pricex-two.vercel.app/) · [소개와 약관](https://lsy090601.github.io/priceX/) · [테스트 및 배포 이력](https://github.com/lsy090601/priceX/actions/workflows/ci.yml)
+
+- `main` 푸시마다 GitHub Actions가 앱과 DB를 검사합니다. 검사에 통과한 최신 커밋만 Vercel의 `pricex` 프로젝트에 배포하고 로그인과 이메일 인증 경로를 확인합니다. PR은 검사만 합니다.
+- 배포 작업은 `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` 저장소 변수와 GitHub OIDC를 사용합니다. Vercel의 `pricex-main-deployment` 정책은 이 저장소의 `main`에서 실행하는 `.github/workflows/ci.yml` 푸시 작업에만 적용됩니다. 파일 이름이나 브랜치가 바뀌면 정책도 갱신하세요.
+- `npm run build:web`은 린트, 타입 검사와 앱·함수 테스트를 거쳐 `dist/`를 생성합니다. 웹 빌드는 기본적으로 `eas.json`의 운영 공개 설정을 사용하며 서버 전용 `.env`는 번들에 넣지 않습니다. 설치형 앱은 별도로 빌드합니다.
+- DB 변경은 새 파일로 `supabase/migrations/`에 추가합니다. 적용된 파일을 수정하거나 `supabase/drafts/`의 파일을 일괄 실행하지 마세요. 배포 대상 함수와 JWT 검증 설정은 `supabase/config.toml`에 선언합니다.
+
 ## 앱 시작하기
 
 ```bash
@@ -77,7 +86,7 @@ supabase/drafts/            # 실행 전 검토할 SQL 초안
 
 1. Project Settings → API Keys에서 Project URL과 Publishable key를 `.env.local`에 입력합니다.
 2. Authentication → Sign In / Providers → Email에서 이메일 확인을 켜고 최소 비밀번호 길이를 8자로 설정합니다.
-3. Authentication → URL Configuration에 `pricex://auth/callback`과 `pricex://auth/reset`을 등록합니다. Expo Go에서 테스트할 때는 개발 기기의 실제 콜백·재설정 주소도 추가합니다.
+3. Authentication → URL Configuration의 Site URL은 `https://pricex-two.vercel.app`입니다. Redirect URLs에는 모바일 `pricex://auth/callback`, `pricex://auth/reset`과 웹 주소 `https://pricex-two.vercel.app`, `http://localhost:8081` 각각의 `/auth/callback`, `/auth/reset`을 등록합니다. Expo Go에서 테스트할 때는 개발 기기의 실제 콜백·재설정 주소도 추가합니다.
 4. 실제 서비스 전에는 Authentication → Emails → SMTP Settings에서 자체 SMTP를 연결합니다.
 
 `supabase/drafts/001_profiles.sql`은 검토 후 적용해야 하며 아직 실행되지 않은 초안입니다.
