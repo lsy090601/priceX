@@ -1,0 +1,16 @@
+.env
+.env.*
+.expo
+.git
+.vercel
+node_modules
+dist
+web-build
+supabase/.temp
+supabase/.branches
+supabase/.env*
+supabase/functions/.env*
+*.pem
+*.p8
+*.p12
+*.key

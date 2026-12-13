@@ -3,6 +3,9 @@ node_modules/
 
 # Expo
 .expo/
+.vercel/
+supabase/.temp/
+supabase/.branches/
 dist/
 web-build/
 expo-env.d.ts

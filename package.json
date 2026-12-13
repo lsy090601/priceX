@@ -43,6 +43,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
+    "build:web": "npm run lint && tsc --noEmit && node --test scripts/test_app_logic.mjs scripts/test_edge.mjs && node scripts/export_web.mjs",
     "lint": "expo lint"
   },
   "private": true
