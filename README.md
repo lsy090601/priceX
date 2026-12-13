@@ -13,6 +13,7 @@
 - `main` 푸시마다 GitHub Actions가 앱과 DB를 검사합니다. 검사에 통과한 최신 커밋만 Vercel의 `pricex` 프로젝트에 배포하고 로그인과 이메일 인증 경로를 확인합니다. PR은 검사만 합니다.
 - 배포 작업은 `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` 저장소 변수와 GitHub OIDC를 사용합니다. Vercel의 `pricex-main-deployment` 정책은 이 저장소의 `main`에서 실행하는 `.github/workflows/ci.yml` 푸시 작업에만 적용됩니다. 파일 이름이나 브랜치가 바뀌면 정책도 갱신하세요.
 - `npm run build:web`은 린트, 타입 검사와 앱·함수 테스트를 거쳐 `dist/`를 생성합니다. 웹 빌드는 기본적으로 `eas.json`의 운영 공개 설정을 사용하며 서버 전용 `.env`는 번들에 넣지 않습니다. 설치형 앱은 별도로 빌드합니다.
+- Supabase의 GitHub 연동은 `main`에 푸시한 새 마이그레이션과 Edge 함수 변경을 운영 백엔드에 반영합니다. 결과는 [Supabase Branches](https://supabase.com/dashboard/project/gvtfwdnveoljzhxppqxt/branches)의 운영 브랜치에서 **View Logs**를 열어 확인합니다.
 - DB 변경은 새 파일로 `supabase/migrations/`에 추가합니다. 적용된 파일을 수정하거나 `supabase/drafts/`의 파일을 일괄 실행하지 마세요. 배포 대상 함수와 JWT 검증 설정은 `supabase/config.toml`에 선언합니다.
 
 ## 앱 시작하기

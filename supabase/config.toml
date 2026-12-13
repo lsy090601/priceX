@@ -1,5 +1,6 @@
 project_id = "pricex"
 
+# The GitHub integration deploys the functions listed here from main.
 [functions.purchase-advice]
 verify_jwt = true
 
