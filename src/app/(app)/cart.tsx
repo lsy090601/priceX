@@ -222,7 +222,7 @@ export default function CartScreen() {
                       </Pressable>
                     </View>
                   </View>
-                  <ProductThumb name={item.productName} size={76} />
+                  <ProductThumb name={item.productName} kind={item.kind} size={76} />
                 </View>
               </View>
             ))}

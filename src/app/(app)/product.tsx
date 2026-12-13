@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { router, useLocalSearchParams } from "expo-router";
+import { Link, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -16,17 +16,18 @@ import { ProductThumb } from "@/components/product-thumb";
 import { ScreenHeader } from "@/components/screen-header";
 import { Colors, FontFamily } from "@/constants/theme";
 import { addToCart } from "@/features/cart/cart-service";
+import { getProductPhoto } from "@/features/product/product-images";
 import {
   fetchProductDetail,
   isProductKind,
   type ProductDetail,
+  type ProductKind,
 } from "@/features/product/product-service";
 import {
   displayStoreName,
   STORE_TYPES,
   type StoreType,
 } from "@/features/product/store-type";
-import { getProduceImage } from "@/features/produce/produce-images";
 
 const icons = {
   arrowUp: require("../../../assets/images/home/arrow-up.png"),
@@ -109,7 +110,7 @@ export default function ProductScreen() {
           contentContainerStyle={styles.body}
           showsVerticalScrollIndicator={false}
         >
-          <HeroImage name={detail.name} />
+          <HeroImage name={detail.name} kind={detail.kind} />
 
           <View style={styles.info}>
             <View style={styles.infoTop}>
@@ -182,13 +183,37 @@ export default function ProductScreen() {
   );
 }
 
-function HeroImage({ name }: { name: string }) {
-  const photo = getProduceImage(name);
+function HeroImage({ name, kind }: { name: string; kind: ProductKind }) {
+  const photo = getProductPhoto(name, kind);
   if (!photo) return <View style={styles.hero} />;
   return (
-    <View style={styles.hero}>
-      <Image source={photo} style={styles.heroImage} contentFit="contain" />
-    </View>
+    <>
+      <View style={styles.hero}>
+        <Image
+          source={photo.source}
+          style={styles.heroImage}
+          contentFit="contain"
+          accessibilityLabel={name}
+          accessible
+        />
+      </View>
+      {photo.attribution && (
+        <View style={styles.photoCredits}>
+          <Link
+            href={`https://world.openfoodfacts.org/product/${photo.attribution.barcode}`}
+            style={styles.creditLink}
+          >
+            사진 · {photo.attribution.contributor} / Open Food Facts
+          </Link>
+          <Link
+            href="https://creativecommons.org/licenses/by-sa/3.0/"
+            style={styles.creditLink}
+          >
+            CC BY-SA 3.0
+          </Link>
+        </View>
+      )}
+    </>
   );
 }
 
@@ -253,7 +278,7 @@ function Offers({
         const same = diff === 0;
         return (
           <View key={offer.storeName} style={styles.offerRow}>
-            <ProductThumb name={detail.name} size={80} radius={8} />
+            <ProductThumb name={detail.name} kind={detail.kind} size={80} radius={8} />
             <View style={styles.offerText}>
               <View style={styles.offerHead}>
                 <Text style={styles.storeName} numberOfLines={1}>
@@ -308,6 +333,15 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   heroImage: { width: "100%", height: "100%" },
+  photoCredits: {
+    paddingTop: 6,
+    paddingHorizontal: 20,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 8,
+  },
+  creditLink: { fontSize: 11, color: "#555", textDecorationLine: "underline" },
 
   info: { marginTop: 16, paddingHorizontal: 20, gap: 12 },
   infoTop: { gap: 10 },

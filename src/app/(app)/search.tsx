@@ -12,8 +12,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ProductThumb } from "@/components/product-thumb";
 import { Colors, FontFamily } from "@/constants/theme";
-import { getProduceImage } from "@/features/produce/produce-images";
 import { requireSupabase } from "@/lib/supabase/client";
 
 import { useAuth } from "@/features/auth/auth-provider";
@@ -22,29 +22,7 @@ import { authStorage } from "@/lib/supabase/storage";
 const icons = {
   back: require("../../../assets/images/search/back.svg"),
   search: require("../../../assets/images/search/search-gray.svg"),
-  // 사진이 아직 없는 품목에 보여주는 기본 아이콘
-  noPhoto: require("../../../assets/images/home/nav-cart.png"),
 };
-
-function EmptyThumb() {
-  return (
-    <View style={styles.thumbEmpty}>
-      <Image
-        source={icons.noPhoto}
-        style={styles.thumbEmptyIcon}
-        contentFit="contain"
-      />
-    </View>
-  );
-}
-
-function ProduceThumb({ itemName }: { itemName: string }) {
-  const photo = getProduceImage(itemName);
-  if (photo) {
-    return <Image source={photo} style={styles.thumb} contentFit="cover" />;
-  }
-  return <EmptyThumb />;
-}
 
 type ProduceRow = {
   item_name: string;
@@ -255,7 +233,7 @@ export default function SearchScreen() {
                 style={styles.card}
                 onPress={() => openProduct("packaged", item.product_name)}
               >
-                <EmptyThumb />
+                <ProductThumb kind="packaged" name={item.product_name} size={80} />
                 <View style={styles.info}>
                   <View style={styles.nameBlock}>
                     <Text style={styles.name} numberOfLines={2}>
@@ -288,7 +266,7 @@ export default function SearchScreen() {
               style={styles.card}
               onPress={() => openProduct("produce", item.item_name)}
             >
-              <ProduceThumb itemName={item.item_name} />
+              <ProductThumb kind="produce" name={item.item_name} size={80} />
               <View style={styles.info}>
                 <View style={styles.nameBlock}>
                   <Text style={styles.name} numberOfLines={1}>
@@ -398,16 +376,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: Colors.white,
   },
-  thumb: { width: 80, height: 80, borderRadius: 5 },
-  thumbEmpty: {
-    width: 80,
-    height: 80,
-    borderRadius: 5,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#f5f5f5",
-  },
-  thumbEmptyIcon: { width: 28, height: 28 },
   info: { flex: 1, gap: 12 },
   nameBlock: { gap: 10 },
   name: {

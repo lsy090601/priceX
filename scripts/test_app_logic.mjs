@@ -37,6 +37,28 @@ test("produce photos resolve by item name, variety and optional grade", () => {
   assert.equal(getProduceImage("미등록 품목"), undefined);
 });
 
+test("packaged photos match the catalog's exact pack and keep their source", () => {
+  const folder = new URL("../assets/images/packaged/", import.meta.url);
+  const photos = fs.readdirSync(folder).filter(file => file.endsWith(".jpg"));
+  const deps = Object.fromEntries(photos.map(file => [`../../../assets/images/packaged/${file}`, file]));
+  const { getProductPhoto } = load("product/product-images", {
+    ...deps,
+    "@/features/produce/produce-images": { getProduceImage: name => name === "쌀" ? "쌀.png" : undefined },
+  });
+
+  assert.equal(getProductPhoto("신라면(5개입)", "packaged").attribution.barcode, "8801043014830");
+  assert.equal(getProductPhoto(" 햇반(210g) ", "packaged").source, "hetbahn-210g.jpg");
+  assert.equal(getProductPhoto("햇반(3개입)", "packaged").source, "hetbahn-210g-3.jpg");
+  assert.equal(getProductPhoto("햇반 컵반 미역국밥(167g)", "packaged").attribution.barcode, "8801007403267");
+  assert.equal(getProductPhoto("삼다수(500ml)", "packaged").source, "samdasoo-500ml.jpg");
+  assert.equal(getProductPhoto("농심 신라면 큰사발면(114g)", "packaged"), undefined);
+  assert.equal(getProductPhoto("햇반(6개입)", "packaged"), undefined);
+  assert.equal(getProductPhoto("삼다수(2L)", "packaged").source, "samdasoo-2l.jpg");
+  assert.equal(getProductPhoto("삼다수(500ml*20개)", "packaged"), undefined);
+  assert.equal(getProductPhoto("쌀", "packaged"), undefined);
+  assert.equal(getProductPhoto("쌀", "produce").source, "쌀.png");
+});
+
 const { forecastProduce, koreanDate, produceSurveyAge } = load("forecast/produce-forecast");
 const validation = load("auth/validation");
 const redirect = load("auth/redirect", { "expo-linking": { createURL: path => "pricex://" + path } });

@@ -196,7 +196,7 @@ export default function ChecklistScreen() {
                   <View style={[styles.check, item.checked && styles.checkOn]}>
                     {item.checked && <Text style={styles.checkMark}>✓</Text>}
                   </View>
-                  <ProductThumb name={item.productName} size={56} radius={8} />
+                  <ProductThumb name={item.productName} kind={item.kind} size={56} radius={8} />
                   <View style={[styles.rowText, item.checked && styles.rowDone]}>
                     <Text
                       style={[styles.name, item.checked && styles.nameDone]}

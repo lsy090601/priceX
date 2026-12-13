@@ -275,7 +275,7 @@ function LineRow({ line, onPress }: { line: PlanLine; onPress: () => void }) {
       onPress={pressable ? onPress : undefined}
       disabled={!pressable}
     >
-      <ProductThumb name={line.productName} size={80} radius={8} />
+      <ProductThumb name={line.productName} kind={line.kind} size={80} radius={8} />
       <View style={styles.lineText}>
         <Text style={styles.lineTitle} numberOfLines={2}>
           {title}

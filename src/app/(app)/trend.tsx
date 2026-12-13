@@ -91,7 +91,7 @@ export default function TrendScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.top}>
-            <ProductThumb name={data.name} size={80} />
+            <ProductThumb name={data.name} kind={data.kind} size={80} />
             <View style={styles.topText}>
               <Text style={styles.name}>{data.name}</Text>
               <View style={styles.priceRow}>
