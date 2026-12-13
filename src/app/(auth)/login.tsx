@@ -8,9 +8,7 @@ import { Screen } from '@/components/ui/screen';
 import { TextField, type TextInputRef } from '@/components/ui/text-field';
 import { Colors, FontFamily, FontSize } from '@/constants/theme';
 import { signInWithEmail } from '@/features/auth/auth-service';
-import { SocialLoginButtons } from '@/features/auth/components/social-login-buttons';
 import { getAuthErrorCode, toAuthErrorMessage } from '@/features/auth/errors';
-import { useOAuthSignIn } from '@/features/auth/use-oauth-sign-in';
 import { normalizeEmail, validateEmail, validatePasswordPresent } from '@/features/auth/validation';
 import { useSubmitGuard } from '@/hooks/use-submit-guard';
 
@@ -24,8 +22,6 @@ export default function LoginScreen() {
   const passwordRef = useRef<TextInputRef>(null);
 
   const { submitting, run } = useSubmitGuard();
-  const oauth = useOAuthSignIn();
-  const busy = submitting || oauth.submitting;
 
   const handleSubmit = () =>
     run(async () => {
@@ -69,7 +65,7 @@ export default function LoginScreen() {
           textContentType="emailAddress"
           returnKeyType="next"
           onSubmitEditing={() => passwordRef.current?.focus()}
-          editable={!busy}
+          editable={!submitting}
         />
         <TextField
           ref={passwordRef}
@@ -83,19 +79,19 @@ export default function LoginScreen() {
           textContentType="password"
           returnKeyType="go"
           onSubmitEditing={handleSubmit}
-          editable={!busy}
+          editable={!submitting}
         />
       </View>
 
       <View style={styles.links}>
         <Link href="/signup" asChild>
-          <Pressable accessibilityRole="link" hitSlop={8} disabled={busy}>
+          <Pressable accessibilityRole="link" hitSlop={8} disabled={submitting}>
             <Text style={styles.linkText}>회원가입</Text>
           </Pressable>
         </Link>
         <View style={styles.divider} />
         <Link href={{ pathname: '/forgot-password', params: { email } }} asChild>
-          <Pressable disabled={busy} hitSlop={8}><Text style={styles.linkText}>비밀번호 찾기</Text></Pressable>
+          <Pressable disabled={submitting} hitSlop={8}><Text style={styles.linkText}>비밀번호 찾기</Text></Pressable>
         </Link>
       </View>
 
@@ -118,19 +114,9 @@ export default function LoginScreen() {
       <PrimaryButton
         title="로그인하기"
         loading={submitting}
-        disabled={busy}
         onPress={handleSubmit}
         style={styles.submit}
       />
-
-      <View style={styles.social}>
-        <SocialLoginButtons onPress={oauth.start} disabled={busy} />
-        {oauth.message ? (
-          <View style={styles.oauthMessage}>
-            <FormMessage tone={oauth.message.tone} message={oauth.message.text} />
-          </View>
-        ) : null}
-      </View>
     </Screen>
   );
 }
@@ -186,12 +172,5 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontWeight: '600',
     textDecorationLine: 'underline',
-  },
-  social: {
-    marginTop: 52,
-    gap: 16,
-  },
-  oauthMessage: {
-    marginTop: 4,
   },
 });

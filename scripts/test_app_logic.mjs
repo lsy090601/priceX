@@ -26,7 +26,7 @@ const validation = load("auth/validation");
 const redirect = load("auth/redirect", { "expo-linking": { createURL: path => "pricex://" + path } });
 function withAuth(auth) {
   return load("auth/auth-service", {
-    "expo-web-browser": {}, "./validation": validation, "./redirect": redirect,
+    "./validation": validation, "./redirect": redirect,
     "@/lib/supabase/client": { requireSupabase: () => ({ auth }) },
   });
 }
@@ -38,6 +38,24 @@ test("email sign-in normalizes email only and propagates login failures", async 
   }});
   assert.equal(await api.signInWithEmail(" Demo@Example.test ", " Abcd1234 "), session);
   await assert.rejects(api.signInWithEmail("demo@example.test", "other"), /invalid credentials/);
+});
+test("email signup and confirmation resend use the app callback", async () => {
+  const calls = [];
+  const api = withAuth({
+    signUp: async input => {
+      calls.push(input);
+      return { data: { user: { identities: [{}] }, session: null } };
+    },
+    resend: async input => { calls.push(input); return {}; },
+  });
+  const email = "demo@example.test";
+  const password = "Demo1234";
+  const options = { emailRedirectTo: "pricex://auth/callback" };
+  assert.deepEqual(await api.signUpWithEmail(" Demo@Example.test ", password), {
+    kind: "confirmationRequired", email,
+  });
+  await api.resendSignupEmail(email);
+  assert.deepEqual(calls, [{ email, password, options }, { type: "signup", email, options }]);
 });
 test("reset request, link exchange, and password update stay on the same account", async () => {
   const calls = [];
@@ -199,6 +217,38 @@ test("price tag readings reject unknown units and unrealistic amounts", () => {
   assert.deepEqual(normalizeReading({name:" ", price:-1, amount:Infinity, unit:"?"}),
     {name:null, amount:null, unit:null, price:null});
   assert.equal(normalizeReading({price:0.4}).price, null);
+});
+
+test("field price compares additional ingredients using the same selling unit", async () => {
+  const rows = {
+    "새송이버섯": {
+      item_name: "새송이버섯", variety_name: "새송이버섯", grade_name: "상품",
+      unit: "g", unit_size: 100, price: 1200, inspected_at: "2026-12-01",
+    },
+    "고등어": {
+      item_name: "고등어", variety_name: "국산(신선 냉장)", grade_name: "大",
+      unit: "마리", unit_size: 1, price: 4000, inspected_at: "2026-12-01",
+    },
+  };
+  const { analyzeFieldPrice } = load("field-price/field-price-service", {
+    "./units": load("field-price/units"),
+    "@/lib/supabase/client": { requireSupabase: () => ({
+      rpc: async (name, { search_query }) => {
+        assert.equal(name, "search_produce_prices");
+        return {data: rows[search_query] ? [rows[search_query]] : []};
+      },
+    }) },
+  });
+  const mushroom = await analyzeFieldPrice({productName: "새송이 1kg", amount: 1, unit: "kg", price: 10000});
+  assert.equal(mushroom.reference.name, "새송이버섯");
+  assert.equal(mushroom.comparison.diffPct, -16.7);
+
+  const fish = {productName: "고등어", amount: 2, unit: "마리", price: 6400};
+  const comparable = await analyzeFieldPrice(fish);
+  assert.equal(comparable.reference.inspectedAt, "2026-12-01");
+  assert.equal(comparable.reference.specification, "국산(신선 냉장) · 大");
+  assert.equal(comparable.comparison.diffPct, -20);
+  assert.equal((await analyzeFieldPrice({...fish, unit: "손"})).comparison, null);
 });
 test("camera sends JPEG to read-price-tag and handles unavailable service", async () => {
   let calls = 0;

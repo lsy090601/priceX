@@ -4,7 +4,7 @@
 
 - 앱: Expo(React Native) · TypeScript · Expo Router
 - 백엔드: Supabase(Auth, 가격 DB)
-- 가격 데이터: 한국소비자원 참가격 월간 자료와 aT 과일·채소 소매 조사 자료
+- 가격 데이터: 한국소비자원 참가격 월간 자료와 aT 과일·채소·식량작물·특용작물·수산물 소매 조사 자료
 
 ## 앱 시작하기
 
@@ -79,11 +79,12 @@ supabase/drafts/            # 실행 전 검토할 SQL 초안
 2. Authentication → Sign In / Providers → Email에서 이메일 확인을 켜고 최소 비밀번호 길이를 8자로 설정합니다.
 3. Authentication → URL Configuration에 `pricex://auth/callback`과 `pricex://auth/reset`을 등록합니다. Expo Go에서 테스트할 때는 개발 기기의 실제 콜백·재설정 주소도 추가합니다.
 4. 실제 서비스 전에는 Authentication → Emails → SMTP Settings에서 자체 SMTP를 연결합니다.
-5. 소셜 로그인 제공자 설정이 끝난 뒤 해당 `EXPO_PUBLIC_AUTH_*_ENABLED` 값을 `true`로 바꿉니다.
 
 `supabase/drafts/001_profiles.sql`은 검토 후 적용해야 하며 아직 실행되지 않은 초안입니다.
 
 ## 자동 수집
+
+기존 DB에서는 `202612130002_expand_produce_prices.sql`을 적용한 후 신선식품을 다시 수집하면 쌀·잡곡, 버섯, 수산물 가격이 검색에 추가됩니다. aT 소매 조사에는 매장별 실시간 가격 대신 품목과 규격별 조사 가격이 들어 있습니다.
 
 신선식품 수집 작업은 저장을 마친 뒤 최신 aT 조사일을 요약에 기록합니다. 조사일이 7일 이상 지났으면 예상가에 필요한 자료가 부족한 상태로 보고하고 조사일 검사 단계가 실패합니다.
 

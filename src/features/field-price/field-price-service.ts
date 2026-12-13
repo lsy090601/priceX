@@ -30,6 +30,7 @@ export type FieldPriceAnalysis = {
     name: string;
     price: number;
     unitLabel: string | null;
+    specification?: string;
     inspectedAt: string;
   } | null;
   /** 같은 단위로 환산해 비교한 결과. 비교할 수 없으면 null */
@@ -44,11 +45,19 @@ export type FieldPriceAnalysis = {
 
 type ProduceRow = {
   item_name: string;
+  variety_name: string;
+  grade_name: string;
   unit: string;
   unit_size: number;
   inspected_at: string;
   price: number;
 };
+
+const produceAliases = new Map([
+  ["새송이", "새송이버섯"],
+  ["팽이", "팽이버섯"],
+  ["느타리", "느타리버섯"],
+]);
 
 type PackagedRow = {
   product_name: string;
@@ -66,7 +75,8 @@ async function findProduce(name: string): Promise<ProduceRow | undefined> {
     .split(/[\s()[\],/·]+/)
     .map((w) => w.trim())
     .filter((w) => w.length > 0 && w !== name);
-  for (const query of [name, ...words]) {
+  const queries = new Set([name, ...words].map(query => produceAliases.get(query) ?? query));
+  for (const query of queries) {
     const { data } = await supabase.rpc("search_produce_prices", {
       search_query: query,
       result_limit: 50,
@@ -97,6 +107,8 @@ export async function analyzeFieldPrice(
       name: row.item_name,
       price: row.price,
       unitLabel: `${row.unit_size}${row.unit}`,
+      specification: [row.variety_name === row.item_name ? null : row.variety_name, row.grade_name]
+        .filter(Boolean).join(" · "),
       inspectedAt: row.inspected_at,
     };
     const mine = pricePerBase(input.price, input.amount, input.unit);

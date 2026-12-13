@@ -1,5 +1,5 @@
 /** 현장 가격 입력에서 고를 수 있는 단위 */
-export const FIELD_UNITS = ["g", "kg", "개", "포기", "단", "봉지", "ml", "L"] as const;
+export const FIELD_UNITS = ["g", "kg", "개", "포기", "단", "봉지", "마리", "손", "ml", "L"] as const;
 export type FieldUnit = (typeof FIELD_UNITS)[number];
 
 type Base = { kind: "mass" | "volume" | "count"; label: string; factor: number };
@@ -19,6 +19,8 @@ export function toBase(unit: string): Base | null {
     case "포기":
     case "단":
     case "봉지":
+    case "마리":
+    case "손":
       return { kind: "count", label: unit, factor: 1 };
     default:
       return null;
@@ -31,6 +33,6 @@ export function toBase(unit: string): Base | null {
  */
 export function pricePerBase(price: number, amount: number, unit: string) {
   const base = toBase(unit);
-  if (!base || amount <= 0) return null;
+  if (!base || !Number.isFinite(price) || price <= 0 || !Number.isFinite(amount) || amount <= 0) return null;
   return { kind: base.kind, label: base.label, value: price / (amount * base.factor) };
 }

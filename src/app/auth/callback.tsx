@@ -10,7 +10,7 @@ import { toAuthErrorMessage } from '@/features/auth/errors';
 
 /**
  * 딥링크: pricex://auth/callback?code=...
- * 이메일 인증 링크(또는 소셜 로그인) 에서 돌아왔을 때 code 를 세션으로 교환합니다.
+ * 가입 인증 메일로 돌아왔을 때 code 를 세션으로 교환합니다.
  */
 export default function AuthCallbackScreen() {
   const params = useLocalSearchParams<{ code?: string; error?: string; error_description?: string }>();
@@ -33,7 +33,7 @@ export default function AuthCallbackScreen() {
         if (exchangeError) throw exchangeError;
         router.replace('/');
       } catch (e) {
-        // 소셜 로그인은 WebBrowser 쪽에서 이미 교환했을 수 있음 → 세션이 있으면 성공으로 간주
+        // 이미 로그인한 상태로 인증 링크를 다시 열었을 때는 홈으로 돌아갑니다.
         const { data } = await supabase.auth.getSession();
         if (data.session) {
           router.replace('/');

@@ -131,6 +131,15 @@ export default function FieldPriceResultScreen() {
                 </Text>
               </View>
             )}
+            {analysis.reference && (
+              <Text style={styles.detail}>
+                비교 기준 {[
+                  analysis.reference.name,
+                  analysis.reference.specification,
+                  `${analysis.reference.inspectedAt} 조사`,
+                ].filter(Boolean).join(" · ")}
+              </Text>
+            )}
           </View>
         </View>
       )}

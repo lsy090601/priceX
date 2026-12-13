@@ -13,7 +13,6 @@ export const Colors = {
   textSubtle: '#b5b5b5', // 회원가입 라벨·placeholder
   border: '#9d9d9d', // 로그인 입력창 테두리
   borderLight: '#b5b5b5', // 회원가입 입력창 테두리
-  kakao: '#ffe812',
   error: '#d93025',
   errorBackground: '#fdecea',
   success: '#007529',

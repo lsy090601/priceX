@@ -34,3 +34,4 @@ jobs:
         run: |
           node scripts/test_forecast_sql.mjs
           node scripts/test_checklist_sql.mjs
+          node scripts/test_produce_search_sql.mjs

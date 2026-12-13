@@ -12,7 +12,6 @@ const MESSAGES: Record<string, string> = {
   over_request_rate_limit: '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.',
   signup_disabled: '현재 회원가입이 비활성화되어 있어요.',
   email_provider_disabled: '이메일 로그인이 비활성화되어 있어요. Supabase 설정을 확인해 주세요.',
-  provider_disabled: '해당 소셜 로그인이 아직 설정되지 않았어요.',
   flow_state_not_found: '인증 요청이 만료되었어요. 다시 시도해 주세요.',
   flow_state_expired: '인증 요청이 만료되었어요. 다시 시도해 주세요.',
   otp_expired: '인증 링크가 만료되었어요. 인증 메일을 다시 받아 주세요.',

@@ -1,4 +1,4 @@
-"""Import fresh fruit / vegetable retail prices (aT recent price API) into Supabase; repeated runs upsert."""
+"""Import aT retail ingredient prices into Supabase. Repeated runs upsert."""
 import argparse
 import json
 import os
@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 API_URL = 'https://apis.data.go.kr/B552845/recent/price'
-CATEGORIES = {'과일류', '채소류'}
+CATEGORIES = {'과일류', '채소류', '식량작물', '특용작물', '수산물'}
 RETAIL = '소매'
 # 식량작물로 분류되지만 장보기에서는 채소처럼 쓰이는 품목 (채소류로 저장)
 VEGETABLE_LIKE = {'감자', '고구마'}
@@ -90,6 +90,22 @@ def to_row(item, now):
     }
 
 
+def collect_rows(items, now):
+    rows = {}
+    for item in items:
+        if item.get('se_nm') != RETAIL or item.get('ctgry_nm') not in CATEGORIES:
+            continue
+        if item.get('item_nm') in VEGETABLE_LIKE:
+            item = {**item, 'ctgry_nm': '채소류'}
+        row = to_row(item, now)
+        if (row['price'] or 0) <= 0 or row['unit_size'] <= 0:
+            continue
+        key = (row['inspected_at'], row['item_code'], row['variety_code'],
+               row['grade_code'], row['unit'], row['unit_size'])
+        rows[key] = row
+    return list(rows.values())
+
+
 def save(rows, url, key):
     request = urllib.request.Request(
         url + '/rest/v1/produce_prices?on_conflict=inspected_at,item_code,variety_code,grade_code,unit,unit_size',
@@ -123,22 +139,11 @@ def main():
         raise SystemExit('Set DATA_GO_KR_SERVICE_KEY in .env.')
     items = fetch_items(service_key)
     now = datetime.now(timezone.utc).isoformat()
-    rows = {}
-    for item in items:
-        if item.get('se_nm') != RETAIL:
-            continue
-        if item.get('item_nm') in VEGETABLE_LIKE:
-            item = {**item, 'ctgry_nm': '채소류'}
-        if item.get('ctgry_nm') in CATEGORIES:
-            row = to_row(item, now)
-            rows[(row['inspected_at'], row['item_code'], row['variety_code'], row['grade_code'],
-                  row['unit'], row['unit_size'])] = row
-    rows = list(rows.values())
-    print(f'Fetched {len(items)} items, {len(rows)} retail fruit/vegetable rows')
-    valid = [r['inspected_at'] for r in rows if (r['price'] or 0) > 0]
-    if not valid:
+    rows = collect_rows(items, now)
+    print(f'Fetched {len(items)} items, {len(rows)} retail ingredient rows')
+    if not rows:
         raise SystemExit('No valid produce prices. Check source data.')
-    latest_survey = max(valid)
+    latest_survey = max(r['inspected_at'] for r in rows)
     survey_age = report_survey(latest_survey, datetime.now(KST).date())
     if args.dry_run:
         return

@@ -1,9 +1,8 @@
 import type { Session, User } from '@supabase/supabase-js';
-import * as WebBrowser from 'expo-web-browser';
 
 import { requireSupabase } from '@/lib/supabase/client';
 
-import { getAuthRedirectUrl, getResetRedirectUrl, readAuthParams } from './redirect';
+import { getAuthRedirectUrl, getResetRedirectUrl } from './redirect';
 import { normalizeEmail } from './validation';
 
 /**
@@ -90,56 +89,4 @@ export async function fetchCurrentUser(): Promise<User | null> {
   const { data, error } = await requireSupabase().auth.getUser();
   if (error) throw error;
   return data.user;
-}
-
-// ───────────────────────── 딥링크 콜백 ─────────────────────────
-
-/**
- * 이메일 인증 링크 / 소셜 로그인 후 돌아온 URL 을 세션으로 교환합니다.
- * PKCE 방식: ?code=... 를 exchangeCodeForSession 으로 교환.
- */
-export async function completeAuthFromUrl(url: string): Promise<Session> {
-  const params = readAuthParams(url);
-  if (params.error_description || params.error) {
-    throw new Error(decodeURIComponent(params.error_description || params.error).replace(/\+/g, ' '));
-  }
-  if (!params.code) {
-    throw new Error('인증 코드가 없어요. 링크가 올바른지 확인해 주세요.');
-  }
-  const { data, error } = await requireSupabase().auth.exchangeCodeForSession(params.code);
-  if (error) throw error;
-  return data.session;
-}
-
-// ───────────────────────── 소셜 로그인 (Google / Kakao) ─────────────────────────
-
-export type OAuthProvider = 'google' | 'kakao';
-
-/**
- * Supabase 대시보드에서 제공자 설정을 끝낸 뒤 .env.local 에서 true 로 켜세요.
- * 꺼져 있으면 버튼은 보이지만 "준비 중" 안내만 표시합니다.
- */
-export const OAUTH_ENABLED: Record<OAuthProvider, boolean> = {
-  google: process.env.EXPO_PUBLIC_AUTH_GOOGLE_ENABLED === 'true',
-  kakao: process.env.EXPO_PUBLIC_AUTH_KAKAO_ENABLED === 'true',
-};
-
-export type OAuthResult = { kind: 'signedIn'; session: Session } | { kind: 'cancelled' };
-
-export async function signInWithOAuth(provider: OAuthProvider): Promise<OAuthResult> {
-  if (!OAUTH_ENABLED[provider]) {
-    throw new Error('아직 준비 중인 로그인 방식이에요.');
-  }
-  const redirectTo = getAuthRedirectUrl();
-  const { data, error } = await requireSupabase().auth.signInWithOAuth({
-    provider,
-    options: { redirectTo, skipBrowserRedirect: true },
-  });
-  if (error) throw error;
-
-  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-  if (result.type !== 'success') return { kind: 'cancelled' };
-
-  const session = await completeAuthFromUrl(result.url);
-  return { kind: 'signedIn', session };
 }

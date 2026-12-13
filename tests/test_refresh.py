@@ -18,6 +18,30 @@ ENV = {"SUPABASE_URL": "https://example.test", "SUPABASE_SECRET_KEY": "fake",
 
 
 class RefreshTest(unittest.TestCase):
+    def test_collects_supported_retail_ingredients_with_comparable_prices(self):
+        def item(name, category, unit, price=1500, sale_type='소매'):
+            return {
+                'exmn_ymd': '20261201', 'ctgry_nm': category, 'item_nm': name,
+                'item_cd': name, 'vrty_cd': '01', 'vrty_nm': name,
+                'grd_cd': '01', 'grd_nm': '상품', 'unit': unit, 'unit_sz': '1',
+                'exmn_dd_prc': price, 'se_nm': sale_type,
+            }
+
+        grain = item('현미', '식량작물', 'kg')
+        rows = sync_produce_prices.collect_rows([
+            grain, grain, item('감자', '식량작물', 'kg'),
+            item('새송이버섯', '특용작물', 'g'),
+            item('고등어', '수산물', '마리'),
+            item('갈치', '수산물', '마리', sale_type='도매'),
+            item('명태', '수산물', '마리', price=0),
+            item('쇠고기', '축산물', 'g'),
+        ], '2026-12-13T00:00:00+00:00')
+
+        self.assertEqual({r['item_name']: r['category'] for r in rows}, {
+            '현미': '식량작물', '감자': '채소류', '새송이버섯': '특용작물', '고등어': '수산물',
+        })
+        self.assertEqual(len(rows), 4)
+
     @patch('builtins.print')
     def test_survey_age(self, output):
         today = date(2026, 12, 12)

@@ -17,7 +17,7 @@ export const supabase: SupabaseClient | null = supabaseEnv.ok
         autoRefreshToken: true,
         // 앱에는 URL 이 없으므로 자동 감지를 끄고, 딥링크(auth/callback)에서 직접 처리합니다.
         detectSessionInUrl: false,
-        // 이메일 인증 링크 / 소셜 로그인 모두 ?code= 를 돌려받아 세션으로 교환하는 PKCE 방식
+        // 이메일 링크로 받은 코드를 앱에서 세션으로 교환합니다.
         flowType: 'pkce',
       },
     })
