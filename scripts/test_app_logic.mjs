@@ -21,6 +21,22 @@ function load(path, deps = {}) {
   return loadSource(`features/${path}.ts`, deps);
 }
 
+test("produce photos resolve by item name, variety and optional grade", () => {
+  const folder = new URL("../assets/images/food/", import.meta.url);
+  const photos = fs.readdirSync(folder).filter(file => file.endsWith(".png"));
+  const deps = Object.fromEntries(photos.map(file => [`../../../assets/images/food/${file}`, file]));
+  const { getProduceImage } = load("produce/produce-images", deps);
+  for (const file of photos) {
+    assert.equal(getProduceImage(file.slice(0, -4)), file);
+  }
+  assert.equal(getProduceImage("대파"), "파.png");
+  assert.equal(getProduceImage("쪽파"), "쪽파.png");
+  assert.equal(getProduceImage("애호박"), "호박.png");
+  assert.equal(getProduceImage("쥬키니"), "쥬키니.png");
+  assert.equal(getProduceImage(" 고등어 (국산) "), "고등어.png");
+  assert.equal(getProduceImage("미등록 품목"), undefined);
+});
+
 const { forecastProduce, koreanDate, produceSurveyAge } = load("forecast/produce-forecast");
 const validation = load("auth/validation");
 const redirect = load("auth/redirect", { "expo-linking": { createURL: path => "pricex://" + path } });
