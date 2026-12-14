@@ -1,5 +1,4 @@
 import { Image } from "expo-image";
-import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { getProductPhoto } from "@/features/product/product-images";
@@ -22,15 +21,12 @@ export function ProductThumb({
   const photo = getProductPhoto(name, kind);
   const box = { width: size, height: size, borderRadius: radius };
 
-  const [failed, setFailed] = useState<string>();
-  const uri = typeof photo?.source === "object" ? photo.source.uri : undefined;
-  if (photo && (!uri || failed !== uri)) {
+  if (photo) {
     return (
       <Image
         source={photo.source}
         recyclingKey={kind + ":" + name}
-        onError={uri ? () => setFailed(uri) : undefined}
-        accessibilityLabel={uri ? name + " 대표 이미지" : name}
+        accessibilityLabel={photo.attribution && "file" in photo.attribution ? name + " 대표 이미지" : name}
         style={[box, photo.attribution && styles.photoFrame]}
         contentFit={photo.attribution ? "contain" : "cover"}
       />
