@@ -220,11 +220,26 @@ function HeroImage({ name, kind }: { name: string; kind: ProductKind }) {
           source={isApple ? require("../../../assets/images/final/apple-wide.png") : photo.source}
           style={isApple ? styles.apple : styles.heroImage}
           contentFit={isApple ? "cover" : "contain"}
-          accessibilityLabel={name}
+          accessibilityLabel={photo.attribution && "file" in photo.attribution ? name + " 대표 이미지" : name}
           accessible
         />
       </View>
-      {photo.attribution && (
+      {photo.attribution && ("file" in photo.attribution ? (
+        <View style={styles.photoCredits}>
+          <Link
+            href={photo.attribution.file}
+            style={styles.creditLink}
+          >
+            {photo.attribution.label} 대표 사진 · {photo.attribution.contributor} / Wikimedia Commons
+          </Link>
+          <Link
+            href={photo.attribution.licenseUrl}
+            style={styles.creditLink}
+          >
+            {photo.attribution.license}
+          </Link>
+        </View>
+      ) : (
         <View style={styles.photoCredits}>
           <Link
             href={`https://world.openfoodfacts.org/product/${photo.attribution.barcode}`}
@@ -239,7 +254,7 @@ function HeroImage({ name, kind }: { name: string; kind: ProductKind }) {
             CC BY-SA 3.0
           </Link>
         </View>
-      )}
+      ))}
     </>
   );
 }

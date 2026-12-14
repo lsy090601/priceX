@@ -34,29 +34,90 @@ test("produce photos resolve by item name, variety and optional grade", () => {
   assert.equal(getProduceImage("애호박"), "호박.png");
   assert.equal(getProduceImage("쥬키니"), "쥬키니.png");
   assert.equal(getProduceImage(" 고등어 (국산) "), "고등어.png");
+  assert.equal(getProduceImage("깐 마늘(국산) (100g)"), "마늘.png");
+  assert.equal(getProduceImage("청양 고추 100g"), "고추.png");
+  assert.equal(getProduceImage("사과식초"), undefined);
   assert.equal(getProduceImage("미등록 품목"), undefined);
 });
 
-test("packaged photos match the catalog's exact pack and keep their source", () => {
-  const folder = new URL("../assets/images/packaged/", import.meta.url);
-  const photos = fs.readdirSync(folder).filter(file => file.endsWith(".jpg"));
-  const deps = Object.fromEntries(photos.map(file => [`../../../assets/images/packaged/${file}`, file]));
-  const { getProductPhoto } = load("product/product-images", {
+function loadPhotos() {
+  const deps = {};
+  for (const subdir of ["ingredients", "household", "packaged", "food"]) {
+    for (const file of fs.readdirSync(new URL("../assets/images/" + subdir + "/", import.meta.url))) {
+      if (/\.(jpg|png)$/.test(file)) deps["../../../assets/images/" + subdir + "/" + file] = file;
+    }
+  }
+  return load("product/product-images", {
     ...deps,
-    "@/features/produce/produce-images": { getProduceImage: name => name === "쌀" ? "쌀.png" : undefined },
-  });
+    "./household-photos": load("product/household-photos", deps),
+    "./ingredient-photos": load("product/ingredient-photos", deps),
+    "@/features/produce/produce-images": load("produce/produce-images", deps),
+  }).getProductPhoto;
+}
 
+test("packaged photos match the catalog's exact pack and keep their source", () => {
+  const getProductPhoto = loadPhotos();
   assert.equal(getProductPhoto("신라면(5개입)", "packaged").attribution.barcode, "8801043014830");
   assert.equal(getProductPhoto(" 햇반(210g) ", "packaged").source, "hetbahn-210g.jpg");
   assert.equal(getProductPhoto("햇반(3개입)", "packaged").source, "hetbahn-210g-3.jpg");
   assert.equal(getProductPhoto("햇반 컵반 미역국밥(167g)", "packaged").attribution.barcode, "8801007403267");
   assert.equal(getProductPhoto("삼다수(500ml)", "packaged").source, "samdasoo-500ml.jpg");
-  assert.equal(getProductPhoto("농심 신라면 큰사발면(114g)", "packaged"), undefined);
-  assert.equal(getProductPhoto("햇반(6개입)", "packaged"), undefined);
+  assert.equal(getProductPhoto("농심 신라면 큰사발면(114g)", "packaged").attribution.label, "컵라면");
+  assert.equal(getProductPhoto("햇반(6개입)", "packaged").attribution.label, "밥");
   assert.equal(getProductPhoto("삼다수(2L)", "packaged").source, "samdasoo-2l.jpg");
-  assert.equal(getProductPhoto("삼다수(500ml*20개)", "packaged"), undefined);
-  assert.equal(getProductPhoto("쌀", "packaged"), undefined);
+  assert.equal(getProductPhoto("삼다수(500ml*20개)", "packaged").attribution.label, "생수");
+  assert.equal(getProductPhoto("당근(흙당근, 100g)", "packaged").source, "당근.png");
+  assert.equal(getProductPhoto("쌀", "packaged").source, "쌀.png");
+  assert.equal(getProductPhoto("신라면 (5 개입)", "packaged").attribution.barcode, "8801043014830");
+  assert.equal(getProductPhoto("서울우유 버터(450g)", "packaged").attribution.label, "버터");
+  assert.equal(getProductPhoto("서울우유 흰우유(1L)", "packaged").attribution.contributor, "NIAID");
+  assert.equal(getProductPhoto("행복한콩 찌개두부(300g)", "packaged").attribution.contributor, "DryPot");
   assert.equal(getProductPhoto("쌀", "produce").source, "쌀.png");
+});
+
+test("every Seoul survey item has a bundled picture and representative photos retain credits", () => {
+  const getProductPhoto = loadPhotos();
+  const catalog = JSON.parse(fs.readFileSync(new URL("../data/seoul_catalog.json", import.meta.url), "utf8"));
+  for (const { name, kind } of Object.values(catalog)) {
+    assert.ok(getProductPhoto(name, kind)?.source, name);
+  }
+  const folder = new URL("../assets/images/ingredients/", import.meta.url);
+  const files = fs.readdirSync(folder).filter(file => /\.(jpg|png)$/.test(file));
+  const deps = Object.fromEntries(files.map(file => ["../../../assets/images/ingredients/" + file, file]));
+  const { ingredientPhotos } = load("product/ingredient-photos", deps);
+  assert.deepEqual(new Set(ingredientPhotos.map(photo => photo.source)), new Set(files));
+  for (const { source, attribution } of ingredientPhotos) {
+    assert.ok(fs.statSync(new URL(source, folder)).size > 0);
+    assert.ok(attribution.contributor && attribution.license);
+    assert.equal(new URL(attribution.file).hostname, "commons.wikimedia.org");
+    assert.equal(new URL(attribution.licenseUrl).protocol, "https:");
+  }
+  assert.equal(getProductPhoto("돼지바", "packaged").attribution.label, "아이스크림");
+  assert.equal(getProductPhoto("참치 더마일드(4캔)", "packaged").attribution.label, "참치");
+  assert.equal(getProductPhoto("프리미엄 생연어 필렛(200g)", "packaged").attribution.label, "연어");
+  assert.equal(getProductPhoto("무향 세탁세제", "packaged").attribution.label, "세탁세제");
+  assert.equal(getProductPhoto("사과식초(500ml)", "packaged").attribution.label, "식초");
+});
+
+test("household photos match product type, not just the brand", () => {
+  const photo = loadPhotos();
+  const examples = [
+    ["2080 오리지날 미세모(10개)", "칫솔"],
+    ["2080 파워쉴드 블루더블민트(120g)", "치약"],
+    ["크리넥스 실크소프트 미용티슈(250매*6입)", "미용티슈"],
+    ["크리넥스 안심물티슈 캡형(60매)", "물티슈"],
+    ["크린랩 물걸레청소포 대형(30매)", "청소포"],
+    ["밥이보약 CAT 걱정없는 헤어볼(2kg)", "고양이사료"],
+    ["밥이보약 DOG 튼튼한관절(2kg)", "강아지사료"],
+    ["하기스 매직컴포트 대형 공용 팬티형 4단계(50매)", "기저귀"],
+  ];
+  for (const [name, label] of examples) {
+    const { source, attribution } = photo(name, "packaged");
+    assert.equal(attribution.label, label, name);
+    assert.ok(fs.statSync(new URL("../assets/images/household/" + source, import.meta.url)).size);
+    assert.equal(photo(name, "produce"), undefined);
+  }
+  assert.equal(photo("2080 미확인 제품", "packaged"), undefined);
 });
 
 const { forecastProduce, koreanDate, produceSurveyAge } = load("forecast/produce-forecast");

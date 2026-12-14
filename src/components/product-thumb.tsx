@@ -25,6 +25,8 @@ export function ProductThumb({
     return (
       <Image
         source={photo.source}
+        recyclingKey={kind + ":" + name}
+        accessibilityLabel={photo.attribution && "file" in photo.attribution ? name + " 대표 이미지" : name}
         style={[box, photo.attribution && styles.photoFrame]}
         contentFit={photo.attribution ? "contain" : "cover"}
       />
