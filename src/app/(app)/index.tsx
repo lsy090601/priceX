@@ -30,7 +30,7 @@ const icons = {
   arrowUp: require("../../../assets/images/final/up.svg"),
   arrowDown: require("../../../assets/images/product/arrow-down.svg"),
   bell: require("../../../assets/images/final/bell.svg"),
-  today: require("../../../assets/images/final/todays-price.png"),
+  today: require("../../../assets/images/final/todays-price.svg"),
   priceInput: require("../../../assets/images/home/price-input.png"),
 };
 
@@ -297,8 +297,8 @@ const styles = StyleSheet.create({
     borderBottomColor: BORDER,
   },
   logo: {
-    fontFamily: FontFamily.logo,
     fontSize: 20,
+    fontWeight: "800",
     lineHeight: 20,
     color: Colors.primary,
     paddingVertical: 5,
