@@ -1,5 +1,6 @@
 import { getProduceImage } from "@/features/produce/produce-images";
 
+import { householdPhotos } from "./household-photos";
 import { ingredientPhotos } from "./ingredient-photos";
 import type { ProductKind } from "./product-service";
 
@@ -79,7 +80,8 @@ export function getProductPhoto(name: string, kind: ProductKind) {
   const related = alias && getProduceImage(alias);
   if (related !== undefined) return { source: related, attribution: undefined };
 
-  const example = ingredientPhotos.find(photo => photo.match.test(base));
+  const example = ingredientPhotos.find(photo => photo.match.test(base))
+    ?? (kind === "packaged" ? householdPhotos.find(photo => photo.match.test(base)) : undefined);
   if (example) return { source: example.source, attribution: example.attribution };
   return undefined;
 }

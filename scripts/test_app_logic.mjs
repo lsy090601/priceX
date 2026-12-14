@@ -42,13 +42,14 @@ test("produce photos resolve by item name, variety and optional grade", () => {
 
 function loadPhotos() {
   const deps = {};
-  for (const subdir of ["ingredients", "packaged", "food"]) {
+  for (const subdir of ["ingredients", "household", "packaged", "food"]) {
     for (const file of fs.readdirSync(new URL("../assets/images/" + subdir + "/", import.meta.url))) {
       if (/\.(jpg|png)$/.test(file)) deps["../../../assets/images/" + subdir + "/" + file] = file;
     }
   }
   return load("product/product-images", {
     ...deps,
+    "./household-photos": load("product/household-photos", deps),
     "./ingredient-photos": load("product/ingredient-photos", deps),
     "@/features/produce/produce-images": load("produce/produce-images", deps),
   }).getProductPhoto;
@@ -94,8 +95,29 @@ test("every Seoul survey item has a bundled picture and representative photos re
   assert.equal(getProductPhoto("돼지바", "packaged").attribution.label, "아이스크림");
   assert.equal(getProductPhoto("참치 더마일드(4캔)", "packaged").attribution.label, "참치");
   assert.equal(getProductPhoto("프리미엄 생연어 필렛(200g)", "packaged").attribution.label, "연어");
-  assert.equal(getProductPhoto("무향 세탁세제", "packaged"), undefined);
+  assert.equal(getProductPhoto("무향 세탁세제", "packaged").attribution.label, "세탁세제");
   assert.equal(getProductPhoto("사과식초(500ml)", "packaged").attribution.label, "식초");
+});
+
+test("household photos match product type, not just the brand", () => {
+  const photo = loadPhotos();
+  const examples = [
+    ["2080 오리지날 미세모(10개)", "칫솔"],
+    ["2080 파워쉴드 블루더블민트(120g)", "치약"],
+    ["크리넥스 실크소프트 미용티슈(250매*6입)", "미용티슈"],
+    ["크리넥스 안심물티슈 캡형(60매)", "물티슈"],
+    ["크린랩 물걸레청소포 대형(30매)", "청소포"],
+    ["밥이보약 CAT 걱정없는 헤어볼(2kg)", "고양이사료"],
+    ["밥이보약 DOG 튼튼한관절(2kg)", "강아지사료"],
+    ["하기스 매직컴포트 대형 공용 팬티형 4단계(50매)", "기저귀"],
+  ];
+  for (const [name, label] of examples) {
+    const { source, attribution } = photo(name, "packaged");
+    assert.equal(attribution.label, label, name);
+    assert.ok(fs.statSync(new URL("../assets/images/household/" + source, import.meta.url)).size);
+    assert.equal(photo(name, "produce"), undefined);
+  }
+  assert.equal(photo("2080 미확인 제품", "packaged"), undefined);
 });
 
 const { forecastProduce, koreanDate, produceSurveyAge } = load("forecast/produce-forecast");
