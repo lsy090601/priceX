@@ -1,11 +1,13 @@
-import { Stack } from 'expo-router';
+import { useFonts } from 'expo-font';
+import { Image } from 'expo-image';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useLayoutEffect } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { Colors, FontFamily, FontSize } from '@/constants/theme';
+import { BrandFonts, Colors, FontSize } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/features/auth/auth-provider';
 import { supabaseEnv } from '@/lib/supabase/client';
 
@@ -16,21 +18,34 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AuthProvider>
         <StatusBar style="dark" />
+        {process.env.EXPO_OS === 'web' && <WebNavigationFocus />}
         <RootNavigator />
       </AuthProvider>
     </SafeAreaProvider>
   );
 }
 
+// 웹에서 스택 뒤에 남은 화면의 버튼만 초점을 해제한다. 새 화면의 자동 초점은 유지한다.
+function WebNavigationFocus() {
+  const pathname = usePathname();
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest('[aria-hidden="true"]')) active.blur();
+  }, [pathname]);
+  return null;
+}
+
 function RootNavigator() {
   const { status } = useAuth();
+  const [fontsLoaded, fontError] = useFonts(BrandFonts);
+  const ready = status !== 'loading' && (fontsLoaded || !!fontError);
 
   useEffect(() => {
-    if (status !== 'loading') void SplashScreen.hideAsync();
-  }, [status]);
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
 
   if (status === 'misconfigured') return <ConfigErrorScreen />;
-  if (status === 'loading') return <LoadingScreen />;
+  if (!ready) return <LoadingScreen />;
 
   const signedIn = status === 'signedIn';
 
@@ -56,8 +71,7 @@ function RootNavigator() {
 function LoadingScreen() {
   return (
     <View style={styles.center} accessibilityLabel="로그인 상태 확인 중">
-      <Text style={styles.logo}>PRICEX</Text>
-      <ActivityIndicator color={Colors.primary} style={{ marginTop: 24 }} />
+      <Image source={require('../../assets/images/final/launch-bold.png')} style={styles.logo} contentFit="contain" accessibilityLabel="PRICEX" />
     </View>
   );
 }
@@ -83,12 +97,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: Colors.white,
   },
-  logo: {
-    fontFamily: FontFamily.logo,
-    fontSize: FontSize.logo,
-    fontWeight: '800',
-    color: Colors.primary,
-  },
+  logo: { width: 140, height: 39 },
   errorTitle: {
     fontSize: 20,
     fontWeight: '700',

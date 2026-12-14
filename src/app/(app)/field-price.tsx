@@ -1,17 +1,17 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ScreenHeader } from "@/components/screen-header";
-import { Colors, FontFamily } from "@/constants/theme";
+import { Colors, FontFamily, MobilePage } from "@/constants/theme";
 
 const icons = {
   camera: require("../../../assets/images/field-price/camera.svg"),
   pencil: require("../../../assets/images/field-price/pencil.svg"),
 };
 
-/** Figma 186:2076 — 현장 가격 입력하기 (등록 방법 고르기) */
+/** Figma 363:628 — 현장 가격 입력하기 (등록 방법 고르기) */
 export default function FieldPriceScreen() {
   const insets = useSafeAreaInsets();
 
@@ -19,7 +19,7 @@ export default function FieldPriceScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader title="현장 가격 입력하기" />
 
-      <View style={styles.body}>
+      <ScrollView contentContainerStyle={styles.body}>
         <Pressable
           style={styles.option}
           onPress={() => router.push("/field-price-camera")}
@@ -47,14 +47,14 @@ export default function FieldPriceScreen() {
             </Text>
           </View>
         </Pressable>
-      </View>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.white },
-  body: { paddingTop: 100, paddingHorizontal: 20, gap: 20 },
+  root: MobilePage,
+  body: { flexGrow: 1, justifyContent: "center", paddingTop: 24, paddingBottom: 157, paddingHorizontal: 20, gap: 18 },
   option: {
     flexDirection: "row",
     alignItems: "center",

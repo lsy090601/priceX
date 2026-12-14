@@ -95,6 +95,36 @@ test("email signup and confirmation resend use the app callback", async () => {
   await api.resendSignupEmail(email);
   assert.deepEqual(calls, [{ email, password, options }, { type: "signup", email, options }]);
 });
+test("optional signup details are trimmed and sent only as auth metadata", async () => {
+  const calls = [];
+  const api = withAuth({signUp: async input => {
+    calls.push(input.options);
+    return { data: { user: { identities: [{}] }, session: null } };
+  }});
+  await api.signUpWithEmail("demo@example.test", "Demo1234", {displayName:" 가격비교 ", region:"서울"});
+  await api.signUpWithEmail("demo@example.test", "Demo1234", {displayName:"   ", region:""});
+  assert.deepEqual(calls[0].data, {display_name:"가격비교", region:"서울"});
+  assert.equal(Object.hasOwn(calls[1], "data"), false);
+  assert.equal(calls[0].emailRedirectTo, calls[1].emailRedirectTo);
+});
+
+test("product insight uses survey facts and respects missing or low confidence forecasts", () => {
+  const {purchaseTiming} = load("trend/purchase-timing");
+  const base = {kind:"produce", name:"사과", unitLabel:"10개", price:18202,
+    inspectedAt:"2026-12-10", forecastChart:{}, forecast:{predictedFor:"2026-12-17",
+      predictedPrice:17000, direction:"down", confidence:"low"}};
+  assert.equal(purchaseTiming({...base, forecast:null}), null);
+  assert.equal(purchaseTiming({...base, forecastChart:null}), null);
+  assert.equal(purchaseTiming({...base, forecast:{...base.forecast, predictedPrice:0}}), null);
+  const weak = purchaseTiming(base);
+  assert.match(weak.summary,/18,202원.*17,000원/);
+  assert.match(weak.title,/확인/);
+  assert.equal(weak.dataAsOf, base.inspectedAt);
+  const strong = purchaseTiming({...base, forecast:{...base.forecast, confidence:"high"}});
+  assert.equal(strong.title, "12월 17일 무렵");
+  assert.ok(strong.actions[0]);
+});
+
 test("reset request, link exchange, and password update stay on the same account", async () => {
   const calls = [];
   const user = { id: "demo" };

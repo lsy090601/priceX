@@ -16,7 +16,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ScreenHeader } from "@/components/screen-header";
-import { Colors, FontFamily } from "@/constants/theme";
+import { Colors, FontFamily, MobilePage } from "@/constants/theme";
 import { saveFieldPrice } from "@/features/field-price/field-price-service";
 import { FIELD_UNITS } from "@/features/field-price/units";
 
@@ -32,7 +32,7 @@ function onlyNumber(text: string, allowDecimal: boolean) {
   return rest.length > 0 ? `${head}.${rest.join("")}` : head;
 }
 
-/** Figma 201:2266 — 현장 가격 입력하기 (직접 등록) */
+/** Figma 363:679 — 현장 가격 입력하기 (직접 등록) */
 export default function FieldPriceManualScreen() {
   const insets = useSafeAreaInsets();
   // 사진으로 등록하기에서 읽은 값이 있으면 미리 채워 둡니다.
@@ -128,6 +128,7 @@ export default function FieldPriceManualScreen() {
 
           <Field label="식재료 이름">
             <TextInput
+              accessibilityLabel="식재료 이름"
               style={styles.input}
               value={name}
               onChangeText={setName}
@@ -139,6 +140,7 @@ export default function FieldPriceManualScreen() {
 
           <Field label="식재료 가격">
             <TextInput
+              accessibilityLabel="식재료 가격"
               style={styles.input}
               value={price}
               onChangeText={(t) => setPrice(onlyNumber(t, false))}
@@ -152,6 +154,7 @@ export default function FieldPriceManualScreen() {
             <Text style={styles.label}>중량 또는 수량</Text>
             <View style={styles.amountRow}>
               <TextInput
+                accessibilityLabel="중량 또는 수량"
                 style={[styles.input, styles.amountInput]}
                 value={amount}
                 onChangeText={(t) => setAmount(onlyNumber(t, true))}
@@ -202,7 +205,7 @@ export default function FieldPriceManualScreen() {
           </View>
         </ScrollView>
 
-        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 20) + 24 }]}>
           <Pressable
             style={[styles.submit, (saving || !!problem) && styles.submitOff]}
             onPress={submit}
@@ -211,7 +214,7 @@ export default function FieldPriceManualScreen() {
             {saving ? (
               <ActivityIndicator color={Colors.white} />
             ) : (
-              <Text style={styles.submitText}>분석 하기</Text>
+              <Text style={styles.submitText}>분석하기</Text>
             )}
           </Pressable>
         </View>
@@ -237,8 +240,8 @@ function Field({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  root: { flex: 1, backgroundColor: Colors.white },
-  body: { paddingTop: 50, paddingHorizontal: 20, paddingBottom: 30, gap: 30 },
+  root: MobilePage,
+  body: { paddingTop: 50, paddingHorizontal: 20, paddingBottom: 30, gap: 20 },
 
   photoNote: {
     fontFamily: FontFamily.medium,
@@ -249,7 +252,9 @@ const styles = StyleSheet.create({
   field: { gap: 10 },
   label: { fontFamily: FontFamily.regular, fontSize: 14, color: "#b5b5b5" },
   input: {
-    padding: 20,
+    minHeight: 59,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
     borderWidth: 1,
     borderColor: "#b5b5b5",
     borderRadius: 7,
@@ -259,7 +264,7 @@ const styles = StyleSheet.create({
   },
 
   amountRow: { flexDirection: "row", gap: 20 },
-  amountInput: { flex: 1 },
+  amountInput: { flex: 1, minWidth: 0 },
   unitButton: {
     width: 126,
     height: 59,

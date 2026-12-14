@@ -12,8 +12,8 @@ import { FontFamily } from "@/constants/theme";
 
 export type ChartPoint = { label: string; value: number };
 
-const HEIGHT = 140;
-const LABEL_W = 62; // 왼쪽 가격 글자 칸
+const HEIGHT = 152;
+const LABEL_W = 72; // 쉼표와 원 단위까지 포함한 다섯 자리 가격
 const TOP_PAD = 10;
 const X_LABEL_H = 24;
 
@@ -26,7 +26,7 @@ function niceStep(range: number, ticks: number) {
   return mult * pow;
 }
 
-/** 가격 추이 꺾은선 그래프 (피그마 160:1139) */
+/** 가격 추이와 예측 그래프 (Figma 359:682, 359:535) */
 export function LineChart({
   points,
   width,
@@ -41,16 +41,18 @@ export function LineChart({
   const min = Math.min(...values);
   const max = Math.max(...values);
   const span = max - min || Math.max(max * 0.1, 10);
-  const step = niceStep(span * 1.2, 3);
+  const step = Math.max(1, niceStep(span * 1.2, 3));
   const axisMin = Math.max(0, Math.floor((min - span * 0.1) / step) * step);
   let axisMax = axisMin + step * 3;
   while (axisMax < max + span * 0.05) axisMax += step;
   const ticks: number[] = [];
   for (let v = axisMin; v <= axisMax + 1e-6; v += step) ticks.push(v);
 
-  const plotLeft = LABEL_W;
-  const plotRight = width - 14;
+  const plotLeft = LABEL_W + Math.max(0, String(Math.ceil(axisMax)).length - 5) * 12;
+  const plotRight = width - 16;
   const plotW = plotRight - plotLeft;
+  const labelWidth = points.some(p => p.label.length > 5) ? 64 : 44;
+  const labelStep = Math.ceil((labelWidth * Math.max(points.length - 1, 1)) / Math.max(plotW - 20, 1));
   const x = (i: number) =>
     points.length === 1
       ? plotLeft + plotW / 2
@@ -91,7 +93,7 @@ export function LineChart({
             y2={y(t)}
             stroke="#c9c9c9"
             strokeWidth={1}
-            strokeDasharray="4 4"
+            strokeDasharray="7 7"
           />
         ))}
         <Path d={area} fill="url(#area)" />
@@ -131,14 +133,16 @@ export function LineChart({
       </Svg>
 
       {ticks.map((t) => (
-        <Text key={t} style={[styles.yLabel, { top: y(t) - 9 }]}>
+        <Text key={t} numberOfLines={1} style={[styles.yLabel, { width: plotLeft - 6, top: y(t) - 9 }]}>
           {Math.round(t).toLocaleString("ko-KR")}원
         </Text>
       ))}
-      {points.map((p, i) => (
+      {points.map((p, i) => (i === 0 || i === points.length - 1 ||
+        (i >= labelStep && (points.length - 1 - i) % labelStep === 0)) && (
         <Text
           key={`${p.label}-${i}`}
-          style={[styles.xLabel, { left: x(i) - 24, top: HEIGHT + 6 }]}
+          numberOfLines={1}
+          style={[styles.xLabel, { width: labelWidth, left: x(i) - labelWidth / 2, top: HEIGHT + 6 }]}
         >
           {p.label}
         </Text>
@@ -151,18 +155,16 @@ const styles = StyleSheet.create({
   yLabel: {
     position: "absolute",
     left: 0,
-    width: LABEL_W - 6,
     textAlign: "right",
     fontFamily: FontFamily.medium,
-    fontSize: 13,
+    fontSize: 14,
     color: "#000000",
   },
   xLabel: {
     position: "absolute",
-    width: 48,
     textAlign: "center",
     fontFamily: FontFamily.regular,
-    fontSize: 12,
+    fontSize: 13,
     color: "#000000",
   },
 });

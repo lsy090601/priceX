@@ -218,6 +218,9 @@ function buildPackaged(
   };
 
   const candidates: TrendRange[] = [
+    { key: "1m", label: "1개월", points: sample(withinDays(31)) },
+    { key: "3m", label: "3개월", points: sample(withinDays(92)) },
+    { key: "6m", label: "6개월", points: sample(withinDays(183)) },
     { key: "1y", label: "1년", points: sample(withinDays(365)) },
     { key: "3y", label: "3년", points: sample(withinDays(365 * 3)) },
     { key: "all", label: "전체", points: sample(withinDays(null)) },

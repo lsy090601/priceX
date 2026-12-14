@@ -1,10 +1,10 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ScreenHeader } from "@/components/screen-header";
-import { Colors, FontFamily } from "@/constants/theme";
+import { Colors, FontFamily, MobilePage } from "@/constants/theme";
 
 const icons = {
   check: require("../../../assets/images/cart/done-check.svg"),
@@ -12,7 +12,7 @@ const icons = {
   list: require("../../../assets/images/cart/list-check.svg"),
 };
 
-/** Figma 160:850 — 장볼 준비 완료 */
+/** Figma 363:600 — 장볼 준비 완료 */
 export default function PlanDoneScreen() {
   const insets = useSafeAreaInsets();
 
@@ -20,7 +20,7 @@ export default function PlanDoneScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader title="AI 장보기 추천" />
 
-      <View style={styles.body}>
+      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={styles.card}>
           <View style={styles.top}>
             <Image
@@ -57,14 +57,14 @@ export default function PlanDoneScreen() {
             <Text style={styles.buttonText}>장보기 리스트로 이동하기</Text>
           </Pressable>
         </View>
-      </View>
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.white },
-  body: { paddingTop: 30, paddingHorizontal: 20 },
+  root: MobilePage,
+  body: { paddingTop: 30, paddingHorizontal: 20, paddingBottom: 40 },
   card: {
     alignItems: "center",
     gap: 50,
@@ -103,8 +103,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 30,
-    padding: 20,
+    gap: 20,
+    paddingVertical: 20,
+    paddingHorizontal: 12,
     borderRadius: 10,
     backgroundColor: Colors.primary,
   },

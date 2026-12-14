@@ -14,13 +14,13 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ScreenHeader } from "@/components/screen-header";
-import { Colors, FontFamily } from "@/constants/theme";
+import { Colors, FontFamily, MobilePage } from "@/constants/theme";
 import {
   hasAnyValue,
   readPriceTag,
 } from "@/features/field-price/price-tag-service";
 
-const cameraIcon = require("../../../assets/images/field-price/camera-white.svg");
+const cameraIcon = require("../../../assets/images/final/shutter.svg");
 
 type Photo = { uri: string; base64: string };
 
@@ -45,7 +45,7 @@ export default function FieldPriceCameraScreen() {
   const [capturing, setCapturing] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
 
-  const bottom = Math.max(insets.bottom, 12) + 12;
+  const bottom = Math.max(insets.bottom, 20) + 24;
 
   const capture = async () => {
     if (!ready || capturing) return;
@@ -196,7 +196,7 @@ export default function FieldPriceCameraScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.white },
+  root: MobilePage,
   stage: {
     flex: 1,
     alignItems: "center",
@@ -247,22 +247,18 @@ const styles = StyleSheet.create({
 
   shutterWrap: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   shutter: {
-    width: 66,
-    height: 66,
+    width: 59,
+    height: 59,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 33,
     backgroundColor: Colors.primary,
   },
   shutterOff: { opacity: 0.5 },
-  shutterIcon: { width: 32, height: 32 },
+  shutterIcon: { width: 35, height: 29.35 },
 
   disclosure: { color: "#4B5563", fontSize: 14, lineHeight: 21, paddingHorizontal: 20, paddingTop: 14 },
   actions: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
     flexDirection: "row",
     gap: 21,
     paddingHorizontal: 20,
@@ -272,7 +268,8 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    padding: 20,
+    paddingHorizontal: 12,
+    minHeight: 59,
     borderRadius: 10,
   },
   buttonGray: { backgroundColor: "#b0b0b0" },

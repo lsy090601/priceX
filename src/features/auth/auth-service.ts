@@ -53,12 +53,23 @@ export type SignUpResult =
   /** 이미 가입된 이메일 (Supabase 는 보안상 오류 대신 빈 identities 를 돌려줌) */
   | { kind: 'alreadyRegistered'; email: string };
 
-export async function signUpWithEmail(email: string, password: string): Promise<SignUpResult> {
+export async function signUpWithEmail(
+  email: string,
+  password: string,
+  profile: { displayName?: string; region?: string } = {},
+): Promise<SignUpResult> {
   const normalized = normalizeEmail(email);
+  const metadata = {
+    ...(profile.displayName?.trim() ? { display_name: profile.displayName.trim() } : {}),
+    ...(profile.region ? { region: profile.region } : {}),
+  };
   const { data, error } = await requireSupabase().auth.signUp({
     email: normalized,
     password,
-    options: { emailRedirectTo: getAuthRedirectUrl() },
+    options: {
+      emailRedirectTo: getAuthRedirectUrl(),
+      ...(Object.keys(metadata).length ? { data: metadata } : {}),
+    },
   });
   if (error) throw error;
 

@@ -1,8 +1,9 @@
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  useWindowDimensions,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,8 +12,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { PriceMascot } from "@/components/price-mascot";
 import { TabBar } from "@/components/tab-bar";
-import { Colors, FontFamily } from "@/constants/theme";
+import { Colors, FontFamily, MobilePage } from "@/constants/theme";
 import {
   fetchCartSummary,
   fetchTodayPrices,
@@ -22,23 +24,36 @@ import {
 import { getProduceImage } from "@/features/produce/produce-images";
 
 const icons = {
-  search: require("../../../assets/images/home/search.png"),
-  chevronGray: require("../../../assets/images/home/chevron-gray.png"),
-  chevronGreen: require("../../../assets/images/home/chevron-green.png"),
-  arrowUp: require("../../../assets/images/home/arrow-up.png"),
+  search: require("../../../assets/images/final/search.svg"),
+  chevronGray: require("../../../assets/images/final/more.svg"),
+  chevronGreen: require("../../../assets/images/final/cta.svg"),
+  arrowUp: require("../../../assets/images/final/up.svg"),
   arrowDown: require("../../../assets/images/product/arrow-down.svg"),
-  mascot: require("../../../assets/images/home/ai-mascot.png"),
+  bell: require("../../../assets/images/final/bell.svg"),
+  today: require("../../../assets/images/final/todays-price.png"),
   priceInput: require("../../../assets/images/home/price-input.png"),
 };
 
+const featured: ReadonlyMap<string, number> = new Map([
+  ["방울토마토", require("../../../assets/images/final/tomato.png")],
+  ["애호박", require("../../../assets/images/final/squash.png")],
+  ["파프리카", require("../../../assets/images/final/pepper.png")],
+]);
+
+const CARD_WIDTH = 174;
+const INTERVAL = CARD_WIDTH + 20;
 const won = (value: number) => `${value.toLocaleString("ko-KR")}원`;
 
 /**
- * Figma 160:562 — 홈
+ * Figma 359:324 — 홈
  * 오늘의 가격 카드는 실제 가격 데이터, AI 장보기 추천 카드는 내 장바구니로 계산합니다.
  */
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const carousel = useRef<ScrollView>(null);
+  const placed = useRef(false);
+  const [updates, setUpdates] = useState(false);
   const [today, setToday] = useState<TodayPrice[] | null>(null);
   const [cart, setCart] = useState<CartSummary | null>(null);
 
@@ -58,6 +73,9 @@ export default function HomeScreen() {
     }, []),
   );
 
+  const changes = (today ?? []).filter(item => item.changePct !== null && item.changePct !== 0)
+    .sort((a, b) => Math.abs(b.changePct!) - Math.abs(a.changePct!)).slice(0, 3);
+  const inset = Math.max(20, (Math.min(width, MobilePage.maxWidth) - CARD_WIDTH) / 2);
   const aiText = !cart
     ? "장바구니에 상품을 담으면 구매 방법을 알려드려요"
     : cart.itemCount === 0
@@ -85,6 +103,11 @@ export default function HomeScreen() {
               contentFit="contain"
             />
           </Pressable>
+          <Pressable style={styles.iconButton} accessibilityLabel="가격 변동 알림"
+            accessibilityState={{ expanded: updates }} accessibilityRole="button" hitSlop={7}
+            onPress={() => setUpdates(value => !value)}>
+            <Image source={icons.bell} style={styles.iconButton} contentFit="contain" />
+          </Pressable>
         </View>
       </View>
 
@@ -92,9 +115,25 @@ export default function HomeScreen() {
         contentContainerStyle={styles.body}
         showsVerticalScrollIndicator={false}
       >
+        {updates && (
+          <View style={styles.updates}>
+            <Text style={styles.aiTitle}>1주 전과 비교한 가격 변동</Text>
+            {today === null ? <ActivityIndicator color={Colors.primary} /> :
+              !changes.length ? <Text style={styles.inputDesc}>{today.length ? "변동 내역이 없어요." : "가격 정보를 불러오지 못했어요."}</Text> :
+              changes.map(item => (
+                <Pressable key={item.name} style={styles.sectionRow} accessibilityRole="button"
+                  onPress={() => router.push({ pathname: "/product", params: { name: item.name, kind: "produce" } })}>
+                  <Text style={styles.itemName}>{item.name}  ·  {item.unitLabel}</Text>
+                  <Text style={[styles.changeText, item.changePct! < 0 && styles.changeDown]}>
+                    {item.changePct! > 0 ? "+" : ""}{item.changePct}%  ·  {won(item.price)}
+                  </Text>
+                </Pressable>
+              ))}
+          </View>
+        )}
         <View style={styles.sectionHead}>
           <View style={styles.sectionRow}>
-            <Text style={styles.sectionTitle}>Today’s PRICE!</Text>
+            <Image source={icons.today} accessibilityLabel="Today’s PRICE!" accessible contentFit="contain" style={styles.sectionTitle} />
             <Pressable
               style={styles.more}
               onPress={() => router.push("/search")}
@@ -109,19 +148,30 @@ export default function HomeScreen() {
             </Pressable>
           </View>
           <Text style={styles.sectionDesc}>
-            최근 조사한 식자재 가격과 1주 전 가격을 비교해 보세요
+            오늘의 인기 식자재 가격을 비교해보세요
           </Text>
         </View>
 
         <ScrollView
           horizontal
+          ref={carousel}
+          decelerationRate="fast"
+          snapToInterval={INTERVAL}
+          onContentSizeChange={() => {
+            if (!placed.current && today && today.length > 1 && carousel.current) {
+              carousel.current.scrollTo({ x: INTERVAL, animated: false });
+              placed.current = true;
+            }
+          }}
           showsHorizontalScrollIndicator={false}
           style={styles.cardScroll}
-          contentContainerStyle={styles.cardList}
+          contentContainerStyle={[styles.cardList, { paddingHorizontal: inset }]}
         >
           {(today ?? []).map((item) => (
             <Pressable
               key={item.name}
+              accessibilityRole="button"
+              accessibilityLabel={item.name + " " + item.unitLabel + " 평균 " + won(item.price) + ", " + item.inspectedAt + " 기준"}
               style={styles.priceCard}
               onPress={() =>
                 router.push({
@@ -130,18 +180,19 @@ export default function HomeScreen() {
                 })
               }
             >
-              <Image
-                source={getProduceImage(item.name)}
-                style={styles.thumb}
-                contentFit="cover"
-              />
+              <View style={styles.thumbBox}>
+                <Image
+                  source={featured.get(item.name) ?? getProduceImage(item.name)}
+                  style={styles.thumb}
+                  contentFit="contain"
+                />
+              </View>
               <View style={styles.priceInfo}>
                 <View style={styles.nameBlock}>
-                  <Text style={styles.itemName}>{item.name}</Text>
-                  <Text style={styles.avg}>{item.inspectedAt} 기준</Text>
+                  <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
                   <View style={styles.priceRow}>
                     <Text style={styles.itemPrice}>{won(item.price)}</Text>
-                    <Text style={styles.avg}>{item.unitLabel} 평균</Text>
+                    <Text style={styles.avg} numberOfLines={1}>{item.unitLabel} 평균</Text>
                   </View>
                 </View>
                 <View style={styles.changeRow}>
@@ -206,21 +257,15 @@ export default function HomeScreen() {
 
         <Pressable
           style={styles.aiCard}
-          onPress={() =>
-            router.push("/cart")
-          }
+          onPress={() => router.push("/cart")}
           accessibilityRole="button"
         >
-          <Image
-            source={icons.mascot}
-            style={styles.mascot}
-            contentFit="cover"
-          />
+          <PriceMascot small />
           <View style={styles.aiText}>
             <View style={styles.aiHead}>
               <Text style={styles.aiTitle}>AI 장보기 추천</Text>
               <View style={styles.aiLink}>
-                <Text style={styles.aiLinkText}>장보기 조건 설정하기</Text>
+                <Text style={styles.aiLinkText}>최적 구매 조합 확인하기</Text>
                 <Image
                   source={icons.chevronGreen}
                   style={styles.chevron}
@@ -241,7 +286,7 @@ export default function HomeScreen() {
 const BORDER = "#e5e5e5";
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.white },
+  root: MobilePage,
 
   header: {
     flexDirection: "row",
@@ -254,7 +299,7 @@ const styles = StyleSheet.create({
   logo: {
     fontFamily: FontFamily.logo,
     fontSize: 20,
-    fontWeight: "800",
+    lineHeight: 20,
     color: Colors.primary,
     paddingVertical: 5,
   },
@@ -274,12 +319,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  sectionTitle: {
-    fontFamily: FontFamily.logo,
-    fontSize: 16,
-    fontWeight: "700",
-    color: Colors.primary,
-  },
+  sectionTitle: { width: 153, height: 21 },
+  updates: { padding: 16, marginHorizontal: 20, marginBottom: 22, gap: 14, borderRadius: 10, borderColor: BORDER, borderWidth: 1 },
   more: { flexDirection: "row", alignItems: "center", gap: 3 },
   moreText: {
     fontFamily: FontFamily.regular,
@@ -295,8 +336,10 @@ const styles = StyleSheet.create({
   },
 
   cardScroll: { flexGrow: 0, marginTop: 30 },
-  cardList: { paddingHorizontal: 20, gap: 20 },
+  cardList: { gap: 20 },
   priceCard: {
+    width: CARD_WIDTH,
+    minHeight: 217,
     borderWidth: 1,
     borderColor: BORDER,
     borderRadius: 10,
@@ -304,12 +347,8 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     gap: 10,
   },
-  thumb: {
-    width: 140,
-    height: 90,
-    borderRadius: 6,
-    backgroundColor: "#bcbcbc",
-  },
+  thumbBox: { width: 140, height: 90, borderRadius: 6, backgroundColor: "#f9f9f9", alignItems: "center" },
+  thumb: { width: 90, height: 90 },
   priceInfo: { minWidth: 90, maxWidth: 140, gap: 16 },
   nameBlock: { gap: 5 },
   itemName: {
@@ -326,6 +365,7 @@ const styles = StyleSheet.create({
     color: Colors.black,
   },
   avg: {
+    flexShrink: 1,
     fontFamily: FontFamily.regular,
     fontSize: 12,
     color: Colors.textMuted,
@@ -337,12 +377,12 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.medium,
     fontSize: 13,
     fontWeight: "500",
-    color: "#ff3333",
+    color: Colors.rising,
   },
-  changeDown: { color: "#3351ff" },
+  changeDown: { color: Colors.falling },
 
   inputCard: {
-    marginTop: 32,
+    marginTop: 30,
     marginHorizontal: 20,
     borderWidth: 1,
     borderColor: BORDER,
@@ -375,11 +415,12 @@ const styles = StyleSheet.create({
   },
 
   aiCard: {
-    marginTop: 31,
+    marginTop: 30,
     marginHorizontal: 20,
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: 27,
+    gap: 9,
+    justifyContent: "center",
     borderWidth: 1,
     borderColor: BORDER,
     borderRadius: 10,
@@ -387,12 +428,13 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     backgroundColor: Colors.white,
   },
-  mascot: { width: 57, height: 57, borderRadius: 8 },
-  aiText: { flex: 1, gap: 10 },
+  aiText: { flex: 1, maxWidth: 245, gap: 10 },
   aiHead: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 16,
+    flexWrap: "wrap",
+    columnGap: 16,
+    rowGap: 4,
   },
   aiTitle: {
     fontFamily: FontFamily.semiBold,
@@ -411,7 +453,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500",
     color: "#757575",
-    width: 186,
+    maxWidth: 210,
   },
 
 });

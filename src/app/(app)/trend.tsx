@@ -12,10 +12,12 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { PriceMascot } from "@/components/price-mascot";
+import { Insight } from "@/features/trend/insight";
 import { LineChart } from "@/components/line-chart";
 import { ProductThumb } from "@/components/product-thumb";
 import { ScreenHeader } from "@/components/screen-header";
-import { Colors, FontFamily } from "@/constants/theme";
+import { Colors, FontFamily, MobilePage } from "@/constants/theme";
 import { produceSurveyAge, PRODUCE_FORECAST_DAYS } from "@/features/forecast/produce-forecast";
 import { isProductKind } from "@/features/product/product-service";
 import {
@@ -25,9 +27,8 @@ import {
 } from "@/features/trend/trend-service";
 
 const icons = {
-  arrowUp: require("../../../assets/images/home/arrow-up.png"),
+  arrowUp: require("../../../assets/images/final/up.svg"),
   arrowDown: require("../../../assets/images/product/arrow-down.svg"),
-  mascot: require("../../../assets/images/home/ai-mascot.png"),
 };
 
 const won = (value: number) => `${Math.round(value).toLocaleString("ko-KR")}원`;
@@ -44,12 +45,12 @@ function unavailableForecastMessage(data: TrendData) {
 }
 
 /**
- * Figma 160:1139 — 가격 추이 (그래프)
+ * Figma 359:682 / 359:535 — 가격 추이 (그래프)
  * 상세 화면의 "평균 가격 추이" 카드에서 ?kind=…&name=… 으로 들어옵니다.
  */
 export default function TrendScreen() {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const width = Math.min(useWindowDimensions().width, MobilePage.maxWidth);
   const params = useLocalSearchParams<{ kind?: string; name?: string }>();
   const kind = isProductKind(params.kind) ? params.kind : null;
   const name = typeof params.name === "string" ? params.name : "";
@@ -129,6 +130,7 @@ export default function TrendScreen() {
                           key={r.key}
                           style={[styles.pill, selected && styles.pillOn]}
                           onPress={() => setRangeKey(r.key)}
+                          accessibilityRole="button"
                           accessibilityState={{ selected }}
                         >
                           <Text style={[styles.pillText, selected && styles.pillTextOn]}>
@@ -159,7 +161,7 @@ export default function TrendScreen() {
               </View>
               <Text style={styles.forecastHint}>점선 부분이 예상 가격이에요</Text>
               <View style={styles.summary}>
-                <Image source={icons.mascot} style={styles.mascot} contentFit="cover" />
+                <PriceMascot />
                 <View style={styles.summaryText}>
                   <Text style={styles.summaryTitle}>가격 예측 결과</Text>
                   <Text style={styles.summaryDesc}>
@@ -173,7 +175,7 @@ export default function TrendScreen() {
             </>
           ) : (
             <View style={styles.summary}>
-              <Image source={icons.mascot} style={styles.mascot} contentFit="cover" />
+              <PriceMascot />
               <View style={styles.summaryText}>
                 <Text style={styles.summaryTitle}>예상가를 계산할 수 없어요</Text>
                 <Text style={styles.summaryDesc}>
@@ -186,17 +188,19 @@ export default function TrendScreen() {
           {tab === "now" && (
             <>
               <View style={styles.summary}>
-                <Image source={icons.mascot} style={styles.mascot} contentFit="cover" />
+                <PriceMascot />
                 <View style={styles.summaryText}>
-                  <Text style={styles.summaryTitle}>가격 변화 요약</Text>
-                  <Text style={styles.summaryDesc}>{data.summary}</Text>
+                  <Text style={styles.summaryTitle}>{data.forecastChart ? "가격 예측 결과" : "가격 변화 요약"}</Text>
+                  <Text style={styles.summaryDesc}>{data.forecastChart?.summary ?? data.summary}</Text>
                 </View>
               </View>
-              <Text style={styles.date}>{data.inspectedAt} 기준</Text>
-
-              {data.seasons && <Seasons seasons={data.seasons} />}
+              <Text style={styles.date}>
+                {data.inspectedAt} 기준{data.forecastChart ? " · " + data.summary : ""}
+              </Text>
             </>
           )}
+          <Insight key={key} data={data} />
+          {tab === "now" && data.seasons && <Seasons seasons={data.seasons} />}
         </ScrollView>
       )}
     </View>
@@ -233,6 +237,7 @@ function TabButton({
     <Pressable
       style={[styles.tab, selected && styles.tabOn]}
       onPress={onPress}
+      accessibilityRole="tab"
       accessibilityState={{ selected }}
     >
       <Text style={[styles.tabText, selected && styles.tabTextOn]}>{label}</Text>
@@ -253,7 +258,7 @@ function Seasons({ seasons }: { seasons: SeasonValue[] }) {
         <View style={styles.bars}>
           {seasons.map((s) => (
             <View key={s.label} style={styles.barCol}>
-              <Text style={styles.barValue}>{s.value.toLocaleString("ko-KR")}</Text>
+              <Text style={styles.barValue} adjustsFontSizeToFit numberOfLines={1}>{s.value.toLocaleString("ko-KR")}</Text>
               <View
                 style={[
                   styles.bar,
@@ -277,10 +282,10 @@ function Seasons({ seasons }: { seasons: SeasonValue[] }) {
   );
 }
 
-const BORDER = "#e5e5e5";
+const BORDER = Colors.divider;
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.white },
+  root: MobilePage,
   status: { marginTop: 40 },
   statusText: {
     marginTop: 40,
@@ -313,9 +318,9 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.medium,
     fontSize: 13,
     fontWeight: "500",
-    color: "#ff3333",
+    color: Colors.rising,
   },
-  changeDown: { color: "#3351ff" },
+  changeDown: { color: Colors.falling },
 
   tabs: { flexDirection: "row", marginTop: 20 },
   tab: {
@@ -335,7 +340,7 @@ const styles = StyleSheet.create({
     color: Colors.black,
   },
 
-  ranges: { flexDirection: "row", gap: 12, marginTop: 20 },
+  ranges: { flexDirection: "row", gap: 12, flexWrap: "wrap", marginTop: 30 },
   pill: {
     minWidth: 55,
     alignItems: "center",
@@ -353,7 +358,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: Colors.white,
   },
-  chart: { marginTop: 20 },
+  chart: { marginTop: 30 },
   empty: {
     marginTop: 30,
     fontFamily: FontFamily.regular,
@@ -372,7 +377,8 @@ const styles = StyleSheet.create({
     marginTop: 30,
     flexDirection: "row",
     alignItems: "center",
-    gap: 24,
+    justifyContent: "center",
+    gap: 25,
     paddingHorizontal: 20,
     paddingVertical: 16,
     borderWidth: 1,
@@ -380,8 +386,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: Colors.white,
   },
-  mascot: { width: 79, height: 79, borderRadius: 8 },
-  summaryText: { flex: 1, gap: 10 },
+  summaryText: { flex: 1, maxWidth: 195, gap: 10 },
   summaryTitle: {
     fontFamily: FontFamily.semiBold,
     fontSize: 14,
@@ -425,7 +430,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     justifyContent: "space-around",
   },
-  barCol: { width: 53, alignItems: "center", gap: 4 },
+  barCol: { flex: 1, alignItems: "center", gap: 4 },
   barValue: {
     fontFamily: FontFamily.medium,
     fontSize: 14,
@@ -433,7 +438,8 @@ const styles = StyleSheet.create({
     color: Colors.black,
   },
   bar: {
-    width: 53,
+    width: "75%",
+    maxWidth: 53,
     borderTopLeftRadius: 10,
     borderTopRightRadius: 10,
     backgroundColor: "#c9c9c9",
@@ -446,7 +452,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-around",
   },
   barLabel: {
-    width: 53,
+    flex: 1,
     textAlign: "center",
     fontFamily: FontFamily.regular,
     fontSize: 14,

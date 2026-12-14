@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ProductThumb } from "@/components/product-thumb";
 import { ScreenHeader } from "@/components/screen-header";
 import { TabBar } from "@/components/tab-bar";
-import { Colors, FontFamily } from "@/constants/theme";
+import { Colors, FontFamily, MobilePage } from "@/constants/theme";
 import {
   listCart,
   MAX_CART_QUANTITY,
@@ -33,7 +33,7 @@ const icons = {
 };
 
 /**
- * Figma 160:647 — 장바구니
+ * Figma 363:370 — 장바구니
  * 체크한 품목이 있으면 그것만, 하나도 안 골랐으면 전체를 AI 분석합니다.
  */
 export default function CartScreen() {
@@ -217,13 +217,13 @@ export default function CartScreen() {
                       >
                         <Image
                           source={icons.plus}
-                          style={[styles.stepIcon, item.quantity >= MAX_CART_QUANTITY && styles.disabledIcon]}
+                          style={[styles.plusIcon, item.quantity >= MAX_CART_QUANTITY && styles.disabledIcon]}
                           contentFit="contain"
                         />
                       </Pressable>
                     </View>
                   </View>
-                  <ProductThumb name={item.productName} kind={item.kind} size={76} />
+                  <ProductThumb name={item.productName} kind={item.kind} size={60} />
                 </View>
               </View>
             ))}
@@ -238,11 +238,11 @@ export default function CartScreen() {
   );
 }
 
-const BORDER = "#e5e5e5";
+const BORDER = Colors.divider;
 
 const styles = StyleSheet.create({
   disabledIcon: { opacity: 0.4 },
-  root: { flex: 1, backgroundColor: Colors.white },
+  root: MobilePage,
   status: { marginTop: 40 },
 
   empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
@@ -283,15 +283,16 @@ const styles = StyleSheet.create({
   cards: { marginTop: 30, gap: 20 },
   card: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: 20,
+    alignItems: "flex-start",
+    gap: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 15,
     borderWidth: 1,
     borderColor: BORDER,
     borderRadius: 10,
     backgroundColor: Colors.white,
   },
-  checkWrap: { padding: 5 },
+  checkWrap: { marginTop: 1 },
   check: {
     width: 24,
     height: 24,
@@ -311,7 +312,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
-  cardText: { flex: 1, gap: 20 },
+  cardText: { flex: 1, gap: 26 },
   itemName: {
     fontFamily: FontFamily.medium,
     fontSize: 18,
@@ -322,12 +323,13 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    gap: 20,
+    gap: 16,
     paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingVertical: 6,
     borderRadius: 100,
     backgroundColor: "#f7f7f7",
   },
+  plusIcon: { width: 10, height: 10, margin: 3 },
   stepIcon: { width: 16, height: 16 },
   quantity: {
     minWidth: 16,

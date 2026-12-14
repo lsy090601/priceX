@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadSeoul, seoulDetail, seoulSource } from "@/features/product/seoul";
 import { ProductThumb } from "@/components/product-thumb";
 import { ScreenHeader } from "@/components/screen-header";
-import { Colors, FontFamily } from "@/constants/theme";
+import { Colors, FontFamily, MobilePage } from "@/constants/theme";
 import { usePlanSession } from "@/features/cart/plan-session";
 import { addToCart } from "@/features/cart/cart-service";
 import { getProductPhoto } from "@/features/product/product-images";
@@ -32,7 +32,7 @@ import {
 } from "@/features/product/store-type";
 
 const icons = {
-  arrowUp: require("../../../assets/images/home/arrow-up.png"),
+  arrowUp: require("../../../assets/images/final/up.svg"),
   arrowDown: require("../../../assets/images/product/arrow-down.svg"),
   trend: require("../../../assets/images/product/trend-card.png"),
 };
@@ -52,7 +52,7 @@ function isStale(inspectedAt: string) {
 }
 
 /**
- * Figma 160:1013 — 가격 추이 (상품 상세)
+ * Figma 359:600 — 가격 추이 (상품 상세)
  * 검색 결과 / 홈 카드에서 ?kind=produce|packaged&name=상품이름 으로 들어옵니다.
  */
 export default function ProductScreen() {
@@ -130,14 +130,6 @@ export default function ProductScreen() {
         >
           <HeroImage name={detail.name} kind={detail.kind} />
 
-          {original && !original.region && matching && (
-            <Pressable style={styles.regionSwitch} accessibilityRole="button" onPress={() => {
-              setShowSeoul(v => !v);
-              setStoreType(!showSeoul ? matching.offers[0].storeType : original.offers[0]?.storeType ?? "mart");
-            }}>
-              <Text style={styles.regionText}>{showSeoul ? "전국 조사 가격 보기" : "서울 매장 " + matching.offers.length + "곳 가격 비교"}  →</Text>
-            </Pressable>
-          )}
           <View style={styles.info}>
             <View style={styles.infoTop}>
               <Text style={styles.name}>{detail.name}</Text>
@@ -167,7 +159,7 @@ export default function ProductScreen() {
             <Text style={styles.addButtonText}>장바구니</Text>
           </Pressable>
 
-          {detail.region ? <Link style={styles.regionText} href={seoulSource}>서울 열린데이터광장 · 조사 출처 ↗</Link> : <Pressable
+          {detail.region ? <Link style={[styles.regionText, styles.source]} href={seoulSource}>서울 열린데이터광장 · 조사 출처 ↗</Link> : <Pressable
             style={styles.trendCard}
             onPress={() =>
               router.push({
@@ -184,11 +176,19 @@ export default function ProductScreen() {
             <View style={styles.trendText}>
               <Text style={styles.trendSmall}>똑똑한 소비를 위해</Text>
               <Text style={styles.trendBig}>
-                <Text style={styles.trendGreen}>평균 가격 추이</Text>를
-                확인해보세요!
+                <Text style={styles.trendGreen}>평균 가격 추이</Text>를 확인해보세요!
               </Text>
             </View>
           </Pressable>}
+
+          {original && !original.region && !!matching?.offers.length && (
+            <Pressable style={styles.regionSwitch} accessibilityRole="button" onPress={() => {
+              setShowSeoul(v => !v);
+              setStoreType((showSeoul ? original : matching).offers[0]?.storeType ?? "mart");
+            }}>
+              <Text style={styles.regionText}>{showSeoul ? "전국 조사 가격 보기" : "서울 매장 " + matching.offers.length + "곳 가격 비교"}  →</Text>
+            </Pressable>
+          )}
 
           {detail.offers.length ? (
             <Offers
@@ -198,7 +198,7 @@ export default function ProductScreen() {
             />
           ) : (
             <Text style={styles.noOffers}>
-              {matching ? "전국 조사는 평균가만 제공해요. 위에서 서울 매장 가격을 비교해 보세요." : "이 규격은 매장별 조사가 없어요. 장보기 분석에서 현장 가격을 반영해 보세요."}
+              {matching ? "전국 조사는 평균가만 제공해요." : "이 규격은 매장별 조사가 없어요. 장보기 분석에서 현장 가격을 반영해 보세요."}
             </Text>
           )}
         </ScrollView>
@@ -209,14 +209,17 @@ export default function ProductScreen() {
 
 function HeroImage({ name, kind }: { name: string; kind: ProductKind }) {
   const photo = getProductPhoto(name, kind);
-  if (!photo) return <View style={styles.hero} />;
+  if (!photo) {
+    return <View style={styles.hero}><ProductThumb name={name} kind={kind} size={100} /></View>;
+  }
+  const isApple = kind === "produce" && name.trim() === "사과";
   return (
     <>
       <View style={styles.hero}>
         <Image
-          source={photo.source}
-          style={styles.heroImage}
-          contentFit="contain"
+          source={isApple ? require("../../../assets/images/final/apple-wide.png") : photo.source}
+          style={isApple ? styles.apple : styles.heroImage}
+          contentFit={isApple ? "cover" : "contain"}
           accessibilityLabel={name}
           accessible
         />
@@ -301,7 +304,9 @@ function Offers({
         const cheaper = diff > 0;
         const same = diff === 0;
         return (
-          <View key={offer.storeName} style={styles.offerRow}>
+          <Pressable key={offer.storeName} style={styles.offerRow}
+            accessibilityRole="button" accessibilityLabel={displayStoreName(offer.storeName) + " " + won(offer.price) + " 구매처 안내"}
+            onPress={() => router.push({ pathname: "/store-guide", params: { store: offer.storeName, items: detail.name } })}>
             <ProductThumb name={detail.name} kind={detail.kind} size={80} radius={8} />
             <View style={styles.offerText}>
               <View style={styles.offerHead}>
@@ -329,7 +334,7 @@ function Offers({
                 </View>
               )}
             </View>
-          </View>
+          </Pressable>
         );
       })}
       {list.length > count && <Pressable style={styles.regionSwitch} accessibilityRole="button"
@@ -340,12 +345,13 @@ function Offers({
   );
 }
 
-const BORDER = "#e5e5e5";
+const BORDER = Colors.divider;
 
 const styles = StyleSheet.create({
-  regionSwitch: { backgroundColor: Colors.successBackground, padding: 14, borderRadius: 12 },
-  regionText: { color: Colors.primary, fontSize: 14, fontWeight: "600", textAlign: "center" },
-  root: { flex: 1, backgroundColor: Colors.white },
+  source: { marginTop: 14 },
+  regionSwitch: { marginTop: 18, backgroundColor: Colors.successBackground, padding: 14, borderRadius: 10 },
+  regionText: { color: Colors.primary, fontSize: 14, fontFamily: FontFamily.semiBold, textAlign: "center" },
+  root: MobilePage,
   status: { marginTop: 40 },
   statusText: {
     marginTop: 40,
@@ -359,10 +365,13 @@ const styles = StyleSheet.create({
   hero: {
     width: "100%",
     height: 200,
+    alignItems: "center",
+    justifyContent: "center",
     borderRadius: 5,
     backgroundColor: "#f5f5f5",
     overflow: "hidden",
   },
+  apple: { width: "103.68%", height: 206, position: "absolute", right: 0, bottom: 0 },
   heroImage: { width: "100%", height: "100%" },
   photoCredits: {
     paddingTop: 6,
@@ -382,7 +391,7 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: Colors.black,
   },
-  priceRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
+  priceRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: 8 },
   price: {
     fontFamily: FontFamily.semiBold,
     fontSize: 20,
@@ -401,14 +410,14 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.medium,
     fontSize: 13,
     fontWeight: "500",
-    color: "#ff3333",
+    color: Colors.rising,
   },
-  changeDown: { color: "#3351ff" },
+  changeDown: { color: Colors.falling },
   notice: {
     fontFamily: FontFamily.regular,
     fontSize: 12,
     color: Colors.textMuted,
-    width: 229,
+    maxWidth: 229,
   },
   date: {
     fontFamily: FontFamily.regular,
@@ -524,12 +533,13 @@ const styles = StyleSheet.create({
     color: Colors.black,
   },
   diffText: {
+    flexShrink: 1,
     fontFamily: FontFamily.medium,
     fontSize: 13,
     fontWeight: "500",
-    color: "#3351ff",
+    color: Colors.falling,
   },
-  diffUp: { color: "#ff3333" },
+  diffUp: { color: Colors.rising },
   stale: {
     fontFamily: FontFamily.regular,
     fontSize: 12,

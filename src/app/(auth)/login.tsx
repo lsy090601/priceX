@@ -1,6 +1,7 @@
 import { Link, router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { FormMessage } from '@/components/ui/form-message';
 import { PrimaryButton } from '@/components/ui/primary-button';
@@ -12,8 +13,10 @@ import { getAuthErrorCode, toAuthErrorMessage } from '@/features/auth/errors';
 import { normalizeEmail, validateEmail, validatePasswordPresent } from '@/features/auth/validation';
 import { useSubmitGuard } from '@/hooks/use-submit-guard';
 
-/** Figma 3:8 — 로그인 */
+/** Figma 359:265 — 로그인 */
 export default function LoginScreen() {
+  const { top } = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
@@ -45,7 +48,7 @@ export default function LoginScreen() {
 
   return (
     <Screen>
-      <View style={styles.brand}>
+      <View style={[styles.brand, { marginTop: Math.max(30, Math.min(151, height - 540) - top) }]}>
         <Text style={styles.logo} accessibilityRole="header">
           PRICEX
         </Text>
@@ -123,14 +126,13 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   brand: {
-    marginTop: 92,
     alignItems: 'center',
     gap: 15,
   },
   logo: {
     fontFamily: FontFamily.logo,
     fontSize: FontSize.logo,
-    fontWeight: '800',
+    lineHeight: 30,
     color: Colors.primary,
   },
   tagline: {
@@ -165,7 +167,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   submit: {
-    marginTop: 18,
+    marginTop: 24,
   },
   inlineAction: {
     fontSize: FontSize.label,

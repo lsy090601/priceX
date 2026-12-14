@@ -56,6 +56,7 @@ export function TextField({
         accessibilityLabel={label ?? rest.placeholder}
         style={[
           styles.input,
+          { minHeight: isForm ? 59 : 61 },
           { borderColor, borderRadius: isForm ? Radius.inputSmall : Radius.input },
           !editable && styles.disabled,
           style,
@@ -83,12 +84,11 @@ const styles = StyleSheet.create({
   },
   input: {
     width: '100%',
-    minHeight: 59,
     paddingHorizontal: Spacing.lg,
     paddingVertical: 18,
     borderWidth: 1,
     backgroundColor: Colors.white,
-    fontFamily: FontFamily.medium,
+    fontFamily: FontFamily.regular,
     fontSize: FontSize.body,
     color: Colors.text,
   },

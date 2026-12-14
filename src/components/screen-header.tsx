@@ -7,12 +7,12 @@ import { FontFamily } from "@/constants/theme";
 const back = require("../../assets/images/search/back.svg");
 
 /** 뒤로가기 + 제목이 있는 상단 줄 (Figma: 가격 추이, 장바구니, AI 장보기 추천 …) */
-export function ScreenHeader({ title }: { title: string }) {
+export function ScreenHeader({ title, onBack }: { title: string; onBack?: () => void }) {
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   return (
     <View style={styles.header}>
-      <Pressable onPress={goBack} accessibilityLabel="뒤로 가기" hitSlop={8}>
+      <Pressable onPress={onBack ?? goBack} accessibilityRole="button" accessibilityLabel="뒤로 가기" hitSlop={8}>
         <Image source={back} style={styles.backIcon} contentFit="contain" />
       </Pressable>
       <Text style={styles.title}>{title}</Text>

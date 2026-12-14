@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProductThumb } from "@/components/product-thumb";
-import { Colors, FontFamily } from "@/constants/theme";
+import { Colors, FontFamily, MobilePage } from "@/constants/theme";
 import { searchSeoul } from "@/features/product/seoul";
 import { requireSupabase } from "@/lib/supabase/client";
 
@@ -22,7 +22,9 @@ import { authStorage } from "@/lib/supabase/storage";
 
 const icons = {
   back: require("../../../assets/images/search/back.svg"),
-  search: require("../../../assets/images/search/search-gray.svg"),
+  search: require("../../../assets/images/final/search-gray.svg"),
+  up: require("../../../assets/images/final/up.svg"),
+  down: require("../../../assets/images/product/arrow-down.svg"),
 };
 
 type ProduceRow = {
@@ -80,6 +82,7 @@ function loadRecent(key: string) {
 }
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
+  const [focused, setFocused] = useState(false);
   const [query, setQuery] = useState("");
   const { user } = useAuth();
   const recentKey = `pricex:recent:${user?.id}`;
@@ -178,7 +181,7 @@ export default function SearchScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <Pressable
         style={styles.back}
-        onPress={() => router.back()}
+        onPress={() => router.canGoBack() ? router.back() : router.replace("/")}
         accessibilityLabel="뒤로 가기"
         hitSlop={8}
       >
@@ -189,7 +192,7 @@ export default function SearchScreen() {
         />
       </Pressable>
 
-      <View style={styles.searchBar}>
+      <View style={[styles.searchBar, focused && styles.focused]}>
         <Image
           source={icons.search}
           style={styles.searchIcon}
@@ -197,6 +200,9 @@ export default function SearchScreen() {
         />
         <TextInput
           style={styles.input}
+          accessibilityLabel="식자재 검색"
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           value={query}
           onChangeText={setQuery}
           onSubmitEditing={() => saveRecent(keyword)}
@@ -301,10 +307,12 @@ export default function SearchScreen() {
                 </View>
                 {!!item.marketCount && <Text style={styles.stale}>서울시 · 판매점 {item.marketCount}곳</Text>}
                 {(up || down) && (
-                  <Text style={[styles.change, down && styles.changeDown]}>
-                    {up ? "▲" : "▼"} {Math.abs(change)}%{" "}
-                    {up ? "올라갔어요" : "내려갔어요"}
-                  </Text>
+                  <View style={styles.changeRow}>
+                    <Image source={up ? icons.up : icons.down} style={styles.arrow} contentFit="contain" />
+                    <Text style={[styles.change, down && styles.changeDown]}>
+                      {Math.abs(change)}% {up ? "올라갔어요" : "내려갔어요"}
+                    </Text>
+                  </View>
                 )}
                 <Text style={styles.stale}>
                   {formatDate(item.inspected_at)} 기준{isStale(item.inspected_at) ? " · 오래된 정보" : ""}
@@ -318,10 +326,10 @@ export default function SearchScreen() {
   );
 }
 
-const BORDER = "#e5e5e5";
+const BORDER = Colors.divider;
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.white },
+  root: MobilePage,
 
   back: { marginTop: 20, marginLeft: 20, width: 30, height: 30 },
   backIcon: {
@@ -337,15 +345,19 @@ const styles = StyleSheet.create({
     marginTop: 20,
     marginHorizontal: 20,
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingVertical: 17,
     borderWidth: 1,
     borderColor: BORDER,
     borderRadius: 100,
     backgroundColor: "#f7f7f7",
   },
+  focused: { borderColor: Colors.primary },
   searchIcon: { width: 20, height: 20 },
   input: {
     flex: 1,
+    minWidth: 0,
+    outlineWidth: 0,
+    outlineColor: "transparent",
     padding: 0,
     fontFamily: FontFamily.regular,
     fontSize: 16,
@@ -360,6 +372,8 @@ const styles = StyleSheet.create({
   },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   chip: {
+    minWidth: 55,
+    alignItems: "center",
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderWidth: 1,
@@ -386,7 +400,7 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 19,
+    gap: 20,
     paddingHorizontal: 20,
     paddingVertical: 16,
     borderWidth: 1,
@@ -394,15 +408,15 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: Colors.white,
   },
-  info: { flex: 1, gap: 12 },
-  nameBlock: { gap: 10 },
+  info: { flex: 1, gap: 8 },
+  nameBlock: { gap: 8 },
   name: {
     fontFamily: FontFamily.medium,
     fontSize: 16,
     fontWeight: "500",
     color: Colors.black,
   },
-  priceRow: { flexDirection: "row", alignItems: "flex-end", gap: 10 },
+  priceRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: 10 },
   price: {
     fontFamily: FontFamily.semiBold,
     fontSize: 16,
@@ -414,13 +428,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textMuted,
   },
+  changeRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  arrow: { width: 16, height: 16 },
   change: {
     fontFamily: FontFamily.medium,
     fontSize: 13,
     fontWeight: "500",
-    color: "#ff3333",
+    color: Colors.rising,
   },
-  changeDown: { color: "#2f6fed" },
+  changeDown: { color: Colors.falling },
   stale: {
     fontFamily: FontFamily.regular,
     fontSize: 12,

@@ -6,13 +6,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors, FontFamily } from "@/constants/theme";
 
 const icons = {
-  homeActive: require("../../assets/images/home/nav-home.png"),
+  homeActive: require("../../assets/images/final/home-on.svg"),
   homeInactive: require("../../assets/images/cart/nav-home-gray.svg"),
   checklistActive: require("../../assets/images/cart/nav-checklist-active.svg"),
-  checklistInactive: require("../../assets/images/home/nav-checklist.png"),
+  checklistInactive: require("../../assets/images/final/checklist.svg"),
   cartActive: require("../../assets/images/cart/nav-cart-active.svg"),
-  cartInactive: require("../../assets/images/home/nav-cart.png"),
-  user: require("../../assets/images/home/nav-user.png"),
+  cartInactive: require("../../assets/images/final/cart.svg"),
+  user: require("../../assets/images/final/profile.svg"),
 };
 
 export type TabKey = "home" | "checklist" | "cart" | "mypage";
@@ -22,7 +22,7 @@ export function TabBar({ active }: { active: TabKey }) {
   const insets = useSafeAreaInsets();
   return (
     <View
-      style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) + 18 }]}
+      style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 30) }]}
     >
       <TabItem
         label="홈"
@@ -77,7 +77,7 @@ function TabItem({
       accessibilityState={{ selected: !!active }}
     >
       <View style={styles.iconBox}>
-        <Image source={icon} style={iconSize} contentFit="contain" />
+        <Image source={icon} style={iconSize} tintColor={active ? Colors.primary : undefined} contentFit="contain" />
       </View>
       <Text style={[styles.label, active && styles.labelActive]}>{label}</Text>
     </Pressable>
@@ -94,8 +94,8 @@ const styles = StyleSheet.create({
     borderTopColor: "#e5e5e5",
     backgroundColor: Colors.white,
   },
-  item: { flex: 1, maxWidth: 112, alignItems: "center", gap: 8 },
+  item: { flex: 1, alignItems: "center", gap: 8 },
   iconBox: { height: 30, alignItems: "center", justifyContent: "center" },
-  label: { fontFamily: FontFamily.regular, fontSize: 12, color: "#69756e" },
+  label: { fontFamily: FontFamily.regular, fontSize: 12, color: Colors.textMuted },
   labelActive: { color: Colors.primary },
 });

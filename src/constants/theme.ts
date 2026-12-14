@@ -5,6 +5,10 @@
 
 export const Colors = {
   primary: '#007529', // 로고, 주요 버튼
+  divider: '#e5e5e5',
+  caption: '#757575',
+  rising: '#ff3333',
+  falling: '#3351ff',
   primaryPressed: '#005c20',
   white: '#ffffff',
   black: '#000000',
@@ -35,16 +39,19 @@ export const FontSize = {
   logo: 30,
 } as const;
 
-/**
- * Figma는 Pretendard / Gmarket Sans를 사용합니다.
- * 폰트 파일을 assets/fonts에 추가하고 expo-font로 로드한 뒤 여기 이름만 바꾸면 전체에 적용됩니다.
- * (지금은 시스템 기본 폰트 사용)
- */
+// expo-font 등록명은 iOS에서도 사용할 수 있는 원본 PostScript 이름과 일치시킨다.
 export const FontFamily = {
-  regular: undefined as string | undefined,
-  medium: undefined as string | undefined,
-  semiBold: undefined as string | undefined,
-  logo: undefined as string | undefined,
+  regular: 'Pretendard-Regular',
+  medium: 'Pretendard-Medium',
+  semiBold: 'Pretendard-SemiBold',
+  logo: 'GmarketSansTTFBold',
+} as const;
+
+export const BrandFonts = {
+  [FontFamily.regular]: require('../../assets/fonts/Pretendard-Regular.otf'),
+  [FontFamily.medium]: require('../../assets/fonts/Pretendard-Medium.otf'),
+  [FontFamily.semiBold]: require('../../assets/fonts/Pretendard-SemiBold.otf'),
+  [FontFamily.logo]: require('../../assets/fonts/GmarketSansTTFBold.ttf'),
 };
 
 export const Spacing = {
@@ -54,4 +61,13 @@ export const Spacing = {
   lg: 20,
   xl: 32,
   screenX: 32, // 화면 좌우 여백 (393 - 329) / 2
+} as const;
+
+// 긴 가격표도 넓은 웹 화면에서 모바일과 같은 열 너비로 읽을 수 있게 한다.
+export const MobilePage = {
+  flex: 1,
+  width: '100%',
+  maxWidth: 480,
+  alignSelf: 'center',
+  backgroundColor: Colors.white,
 } as const;

@@ -33,6 +33,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: {
     flexGrow: 1,
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 480,
     paddingHorizontal: Spacing.screenX,
     paddingBottom: Spacing.xl,
   },
