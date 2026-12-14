@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProductThumb } from "@/components/product-thumb";
+import { PriceMascot } from "@/components/price-mascot";
 import { Colors, FontFamily, MobilePage } from "@/constants/theme";
 import { searchSeoul } from "@/features/product/seoul";
 import { requireSupabase } from "@/lib/supabase/client";
@@ -84,6 +85,8 @@ export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const [focused, setFocused] = useState(false);
   const [query, setQuery] = useState("");
+  const input = useRef<TextInput>(null);
+  const [attempt, setAttempt] = useState(0);
   const { user } = useAuth();
   const recentKey = `pricex:recent:${user?.id}`;
   const [recent, setRecent] = useState<string[]>(() => loadRecent(recentKey));
@@ -164,7 +167,7 @@ export default function SearchScreen() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [keyword]);
+  }, [keyword, attempt]);
 
   // 검색 결과를 누르면 상품 상세(가격 추이)로 이동합니다.
   const openProduct = (kind: "produce" | "packaged", name: string) => {
@@ -181,6 +184,7 @@ export default function SearchScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <Pressable
         style={styles.back}
+        accessibilityRole="button"
         onPress={() => router.canGoBack() ? router.back() : router.replace("/")}
         accessibilityLabel="뒤로 가기"
         hitSlop={8}
@@ -199,6 +203,7 @@ export default function SearchScreen() {
           contentFit="contain"
         />
         <TextInput
+          ref={input}
           style={styles.input}
           accessibilityLabel="식자재 검색"
           onFocus={() => setFocused(true)}
@@ -212,6 +217,10 @@ export default function SearchScreen() {
           autoFocus
           autoCorrect={false}
         />
+        {!!query && <Pressable accessibilityRole="button" accessibilityLabel="검색어 지우기" hitSlop={8}
+          onPress={() => { setQuery(""); input.current?.focus(); }}>
+          <Text style={styles.clear}>×</Text>
+        </Pressable>}
       </View>
 
       {recent.length > 0 && (
@@ -239,16 +248,27 @@ export default function SearchScreen() {
       {loading && (
         <ActivityIndicator color={Colors.primary} style={styles.status} />
       )}
-      {!loading && error && <Text style={styles.statusText}>{error}</Text>}
-      {!loading && !error && keyword !== "" && results.length === 0 && (
-        <Text style={styles.statusText}>검색 결과가 없어요</Text>
-      )}
 
       <FlatList
         data={results}
         keyExtractor={resultKey}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={results.length ? styles.list : styles.emptyList}
         keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={settled && (
+          <View style={styles.empty}>
+            <PriceMascot size={{ width: 68.211, height: 72.899 }} />
+            <Text style={styles.emptyTitle} accessibilityLiveRegion="polite">
+              {error ? "검색 결과를 불러오지 못했어요" : "검색 결과가 없어요"}
+            </Text>
+            <Text style={styles.statusText}>{error ?? "띄어쓰기를 확인하거나\n‘사과’처럼 짧은 단어로 검색해 보세요."}</Text>
+            <Pressable accessibilityRole="button" style={styles.edit} onPress={() => {
+              if (error) { setDone(null); setAttempt(n => n + 1); }
+              else input.current?.focus();
+            }}>
+              <Text style={styles.editText}>{error ? "다시 검색하기" : "검색어 수정하기"}</Text>
+            </Pressable>
+          </View>
+        )}
         renderItem={({ item }) => {
           if (item.kind === "packaged") {
             return (
@@ -352,6 +372,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#f7f7f7",
   },
   focused: { borderColor: Colors.primary },
+  clear: { color: Colors.resultBody, fontSize: 22, lineHeight: 22 },
   searchIcon: { width: 20, height: 20 },
   input: {
     flex: 1,
@@ -388,13 +409,19 @@ const styles = StyleSheet.create({
   },
 
   status: { marginTop: 30 },
+  emptyList: { flexGrow: 1, justifyContent: "center", paddingHorizontal: 20, paddingTop: 22, paddingBottom: 110 },
+  empty: { gap: 13, alignItems: "center" },
+  emptyTitle: { fontFamily: FontFamily.semiBold, color: Colors.resultTitle, fontSize: 21, lineHeight: 31, letterSpacing: -0.315 },
   statusText: {
-    marginTop: 30,
     textAlign: "center",
     fontFamily: FontFamily.regular,
     fontSize: 14,
-    color: Colors.textMuted,
+    color: Colors.resultBody,
+    lineHeight: 22,
+    letterSpacing: -0.21,
   },
+  edit: { marginTop: 19, width: 192, minHeight: 48, backgroundColor: Colors.successBackground, borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  editText: { color: Colors.primary, fontSize: 15, fontFamily: FontFamily.semiBold },
 
   list: { paddingTop: 30, paddingHorizontal: 20, paddingBottom: 40, gap: 20 },
   card: {

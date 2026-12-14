@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ProductThumb } from "@/components/product-thumb";
 import { ScreenHeader } from "@/components/screen-header";
-import { Colors } from "@/constants/theme";
+import { Colors, MobilePage } from "@/constants/theme";
 import { PlanAdvice } from "@/features/advice/plan-advice";
 import { Conditions, summary } from "@/features/cart/conditions";
 import { FieldEditor } from "@/features/cart/field-editor";
@@ -142,10 +142,10 @@ function Analysis({ sources, initial }: { sources: BasketSource[]; initial: Plan
       {!!plan && <>
         {options.length > 1 && <View style={s.section}>
           <Text style={s.title}>구매 방법 비교</Text>
-          <View style={s.stack}>
+          <View style={s.stack} accessibilityRole="radiogroup" accessibilityLabel="구매 방법 비교">
             {options.map(o => {
               const label = o === best ? "맞춤 추천" : o === options[0] ? "방문 최소" : o === options[options.length - 1] ? "최저가" : "나눠 사기";
-              return <Pressable key={o.visits} accessibilityRole="radio" accessibilityState={{ selected: o === plan }}
+              return <Pressable key={o.visits} accessibilityRole="radio" aria-checked={o === plan}
                 onPress={() => { select(o); setConfirm(false); showTotal(); }} style={[s.option, o === plan && s.selected]}>
                 <View style={[s.dot, o === plan && s.activeDot]} />
                 <View style={s.flex}><Text style={s.name}>{label} · {o.visits}곳</Text>
@@ -187,7 +187,7 @@ function Analysis({ sources, initial }: { sources: BasketSource[]; initial: Plan
         </Pressable>
       </View>
     </View>
-    {settings && <Conditions initial={pref} analyze={sources.length <= 25} onClose={() => configure(false)} onApply={change} />}
+    {settings && <Conditions initial={pref} itemCount={sources.length} analyze={sources.length <= 25} onClose={() => configure(false)} onApply={change} />}
     {!!editing && <FieldEditor key={editing.key} line={editing} tag={scanned ? reading?.tag : undefined}
       onClose={dismiss} onCamera={dismiss} onApply={value => {
         const next = { ...fields };
@@ -209,8 +209,8 @@ function Total({ plan, budget, missing, unassigned }: { plan: Strategy; budget: 
   const comparable = plan.lines.every(l => l.unitPrice === null || l.averagePrice !== null);
   const over = budget !== null && plan.total > budget;
   return <View style={s.hero}>
-    <View style={s.row}>
-      <Text style={[s.heroSmall, s.flex]}>{missing ? "가격 확인 품목 소계" : "예상 지출 금액"}</Text>
+    <View style={[s.row, s.heroRow]}>
+      <Text style={s.heroSmall}>{missing ? "가격 확인 품목 소계" : "예상 지출 금액"}</Text>
       <Text style={s.pill}>{plan.visits ? "구매처 " + plan.visits + "곳" + (unassigned ? " · 미지정 " + unassigned + "품목" : "") : "구매처 미지정"}</Text>
     </View>
     <Text accessibilityLiveRegion="polite" style={s.amount}>{won(plan.total)}</Text>
@@ -282,10 +282,10 @@ function Groups({ plan, pref, edit }: { plan: Strategy; pref: Preferences; edit:
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "white" },
+  root: MobilePage,
   scroll: { flex: 1 },
   empty: { flex: 1, justifyContent: "center", alignItems: "center", padding: 22, gap: 20 },
-  content: { alignSelf: "center", width: "100%", maxWidth: 690, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 28, gap: 14 },
+  content: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 28, gap: 14 },
   flex: { flex: 1 },
   stack: { gap: 8 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 11 },
@@ -299,6 +299,7 @@ const s = StyleSheet.create({
   warn: { color: "#994707", fontSize: 13, lineHeight: 19 },
   link: { color: Colors.primary, fontWeight: "600", fontSize: 14, lineHeight: 21 },
   hero: { backgroundColor: "#075638", borderRadius: 20, padding: 21, gap: 7 },
+  heroRow: { flexWrap: "wrap", rowGap: 4 },
   heroSmall: { color: "#e0f2e8", fontSize: 14, lineHeight: 21 },
   pill: { backgroundColor: "#ffffff20", color: "#fff", borderRadius: 18, paddingHorizontal: 11, paddingVertical: 5, fontSize: 12, fontWeight: "600" },
   amount: { color: "white", fontSize: 34, lineHeight: 44, fontWeight: "700", fontVariant: ["tabular-nums"], letterSpacing: -0.8 },
@@ -320,7 +321,7 @@ const s = StyleSheet.create({
   selected: { backgroundColor: "#f3fbf5", borderColor: Colors.primary },
   dot: { height: 17, width: 17, borderRadius: 10, borderWidth: 1, borderColor: "#adb8b1", backgroundColor: "white" },
   activeDot: { borderWidth: 5, borderColor: Colors.primary },
-  footer: { alignSelf: "center", width: "100%", maxWidth: 690, gap: 10, borderTopWidth: 1, borderTopColor: "#e6ece7", paddingHorizontal: 18, paddingTop: 12 },
+  footer: { gap: 10, borderTopWidth: 1, borderTopColor: "#e6ece7", paddingHorizontal: 18, paddingTop: 12 },
   primary: { borderRadius: 13, paddingHorizontal: 15, minHeight: 54, alignItems: "center", justifyContent: "center", backgroundColor: Colors.primary },
   soft: { borderRadius: 13, paddingHorizontal: 19, minHeight: 54, alignItems: "center", justifyContent: "center", backgroundColor: Colors.successBackground },
   primaryText: { color: "white", fontSize: 16, fontWeight: "700" },

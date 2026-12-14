@@ -5,13 +5,13 @@ import { usePlanSession } from "@/features/cart/plan-session";
 import { useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppAlert } from "@/components/ui/app-alert";
 
 import { ScreenHeader } from "@/components/screen-header";
 import { Colors, FontFamily, MobilePage } from "@/constants/theme";
@@ -29,6 +29,7 @@ type Photo = { uri: string; base64: string };
  * 가격표를 찍으면 서버에서 읽어서, 직접 등록 화면에 채워 넣습니다. (확인 후 저장)
  */
 export default function FieldPriceCameraScreen() {
+  const showAlert = useAppAlert();
   const insets = useSafeAreaInsets();
   const { basketItem } = useLocalSearchParams<{ basketItem?: string }>();
   const { setReading } = usePlanSession();
@@ -58,17 +59,17 @@ export default function FieldPriceCameraScreen() {
       if (picture?.base64) {
         setPhoto({ uri: picture.uri, base64: picture.base64 });
       } else {
-        Alert.alert("사진으로 등록하기", "사진을 찍지 못했어요. 다시 시도해주세요.");
+        showAlert("사진으로 등록하기", "사진을 찍지 못했어요. 다시 시도해주세요.");
       }
     } catch {
-      Alert.alert("사진으로 등록하기", "사진을 찍지 못했어요. 다시 시도해주세요.");
+      showAlert("사진으로 등록하기", "사진을 찍지 못했어요. 다시 시도해주세요.");
     } finally {
       setCapturing(false);
     }
   };
 
   const failed = (message: string) =>
-    Alert.alert("사진으로 등록하기", message, [
+    showAlert("사진으로 등록하기", message, [
       { text: "다시 찍기", onPress: () => setPhoto(null) },
       {
         text: "직접 등록하기",

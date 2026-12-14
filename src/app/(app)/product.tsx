@@ -3,7 +3,6 @@ import { Link, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppAlert } from "@/components/ui/app-alert";
 
 import { loadSeoul, seoulDetail, seoulSource } from "@/features/product/seoul";
 import { ProductThumb } from "@/components/product-thumb";
@@ -56,6 +56,7 @@ function isStale(inspectedAt: string) {
  * 검색 결과 / 홈 카드에서 ?kind=produce|packaged&name=상품이름 으로 들어옵니다.
  */
 export default function ProductScreen() {
+  const showAlert = useAppAlert();
   const insets = useSafeAreaInsets();
   const { preferences, setPreferences } = usePlanSession();
   const params = useLocalSearchParams<{ kind?: string; name?: string }>();
@@ -106,7 +107,7 @@ export default function ProductScreen() {
       }
       router.push("/cart");
     } catch {
-      Alert.alert("장바구니", "장바구니에 담지 못했어요. 잠시 후 다시 시도해주세요.");
+      showAlert("장바구니", "장바구니에 담지 못했어요. 잠시 후 다시 시도해주세요.");
     } finally {
       setAdding(false);
     }

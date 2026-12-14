@@ -3,7 +3,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,10 +13,11 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppAlert } from "@/components/ui/app-alert";
 
 import { ScreenHeader } from "@/components/screen-header";
 import { Colors, FontFamily, MobilePage } from "@/constants/theme";
-import { saveFieldPrice } from "@/features/field-price/field-price-service";
+import { fieldPriceProblem, saveFieldPrice } from "@/features/field-price/field-price-service";
 import { FIELD_UNITS } from "@/features/field-price/units";
 
 const chevron = require("../../../assets/images/field-price/chevron.svg");
@@ -34,6 +34,7 @@ function onlyNumber(text: string, allowDecimal: boolean) {
 
 /** Figma 363:679 — 현장 가격 입력하기 (직접 등록) */
 export default function FieldPriceManualScreen() {
+  const showAlert = useAppAlert();
   const insets = useSafeAreaInsets();
   // 사진으로 등록하기에서 읽은 값이 있으면 미리 채워 둡니다.
   const prefill = useLocalSearchParams<{
@@ -64,30 +65,18 @@ export default function FieldPriceManualScreen() {
 
   const priceNumber = Number(price);
   const amountNumber = Number(amount);
-  const problem = !name.trim()
-    ? "식재료 이름을 입력해주세요."
-    : !(priceNumber > 0)
-      ? "가격을 입력해주세요."
-      : !(amountNumber > 0)
-        ? "중량 또는 수량을 입력해주세요."
-        : !unit
-          ? "단위를 선택해주세요."
-          : null;
+  const input = { productName: name, price: priceNumber, amount: amountNumber, unit: unit ?? "" };
+  const problem = fieldPriceProblem(input);
 
   const submit = async () => {
     if (saving) return;
     if (problem || !unit) {
-      Alert.alert("현장 가격 입력하기", problem ?? "입력을 확인해주세요.");
+      showAlert("현장 가격 입력하기", problem ?? "입력을 확인해주세요.");
       return;
     }
     setSaving(true);
     try {
-      await saveFieldPrice({
-        productName: name,
-        price: priceNumber,
-        amount: amountNumber,
-        unit,
-      });
+      await saveFieldPrice(input);
       router.replace({
         pathname: "/field-price-result",
         params: {
@@ -98,7 +87,7 @@ export default function FieldPriceManualScreen() {
         },
       });
     } catch {
-      Alert.alert(
+      showAlert(
         "현장 가격 입력하기",
         "저장하지 못했어요. 잠시 후 다시 시도해주세요.",
       );
@@ -165,6 +154,7 @@ export default function FieldPriceManualScreen() {
               <Pressable
                 style={styles.unitButton}
                 onPress={() => setUnitOpen((open) => !open)}
+                aria-expanded={unitOpen}
                 accessibilityRole="button"
                 accessibilityLabel="단위 선택"
               >
@@ -180,10 +170,12 @@ export default function FieldPriceManualScreen() {
             </View>
 
             {unitOpen && (
-              <View style={styles.unitList}>
+              <View style={styles.unitList} accessibilityRole="radiogroup" accessibilityLabel="단위 선택">
                 {FIELD_UNITS.map((u) => (
                   <Pressable
                     key={u}
+                    accessibilityRole="radio"
+                    aria-checked={unit === u}
                     style={[styles.unitChip, unit === u && styles.unitChipOn]}
                     onPress={() => {
                       setUnit(u);

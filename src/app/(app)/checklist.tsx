@@ -2,7 +2,6 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,11 +9,13 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppAlert } from "@/components/ui/app-alert";
 
 import { ProductThumb } from "@/components/product-thumb";
 import { ScreenHeader } from "@/components/screen-header";
 import { TabBar } from "@/components/tab-bar";
-import { Colors, FontFamily } from "@/constants/theme";
+import { Colors, FontFamily, MobilePage } from "@/constants/theme";
+import { useSubmitGuard } from "@/hooks/use-submit-guard";
 import {
   listChecklist,
   removeChecklistItems,
@@ -58,9 +59,11 @@ function groupItems(items: ChecklistItem[]): Group[] {
  * 마트에서 하나씩 체크하며 장을 봅니다.
  */
 export default function ChecklistScreen() {
+  const showAlert = useAppAlert();
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<ChecklistItem[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const { submitting, run } = useSubmitGuard();
 
   const reload = useCallback(async () => {
     try {
@@ -82,10 +85,15 @@ export default function ChecklistScreen() {
     next: (list: ChecklistItem[]) => ChecklistItem[],
     save: () => Promise<void>,
   ) => {
-    setItems((list) => (list ? next(list) : list));
-    save().catch(() => {
-      Alert.alert("체크리스트", "저장하지 못했어요. 다시 불러올게요.");
-      void reload();
+    void run(async () => {
+      setItems((list) => (list ? next(list) : list));
+      try {
+        await save();
+      } catch {
+        setItems(items);
+        showAlert("체크리스트", "저장하지 못했어요. 다시 불러올게요.");
+        await reload();
+      }
     });
   };
 
@@ -110,7 +118,7 @@ export default function ChecklistScreen() {
     );
 
   const clearAll = () =>
-    Alert.alert("리스트 비우기", "장보기 리스트를 모두 지울까요?", [
+    showAlert("리스트 비우기", "장보기 리스트를 모두 지울까요?", [
       { text: "취소", style: "cancel" },
       {
         text: "비우기",
@@ -135,7 +143,7 @@ export default function ChecklistScreen() {
       {failed && items === null && (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>체크리스트를 불러오지 못했어요</Text>
-          <Pressable style={styles.emptyButton} onPress={() => void reload()}>
+          <Pressable accessibilityRole="button" style={styles.emptyButton} onPress={() => void reload()}>
             <Text style={styles.emptyButtonText}>다시 불러오기</Text>
           </Pressable>
         </View>
@@ -145,10 +153,11 @@ export default function ChecklistScreen() {
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>아직 장보기 리스트가 없어요</Text>
           <Text style={styles.emptyText}>
-            장바구니를 분석하고 ‘리스트에 저장’을 누르면{"\n"}
+            장바구니 분석 후 ‘리스트에 저장’을 누르면{"\n"}
             추천받은 구매 조합이 여기에 담겨요.
           </Text>
           <Pressable
+            accessibilityRole="button"
             style={styles.emptyButton}
             onPress={() => router.replace("/cart")}
           >
@@ -197,8 +206,9 @@ export default function ChecklistScreen() {
                   key={item.id}
                   style={styles.row}
                   onPress={() => toggle(item)}
+                  disabled={submitting}
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: item.checked }}
+                  aria-checked={item.checked}
                 >
                   <View style={[styles.check, item.checked && styles.checkOn]}>
                     {item.checked && <Text style={styles.checkMark}>✓</Text>}
@@ -231,11 +241,11 @@ export default function ChecklistScreen() {
 
           <View style={styles.actions}>
             {done.length > 0 && (
-              <Pressable onPress={clearDone} hitSlop={8}>
+              <Pressable accessibilityRole="button" disabled={submitting} onPress={clearDone} hitSlop={8}>
                 <Text style={styles.action}>완료한 항목 지우기</Text>
               </Pressable>
             )}
-            <Pressable onPress={clearAll} hitSlop={8}>
+            <Pressable accessibilityRole="button" disabled={submitting} onPress={clearAll} hitSlop={8}>
               <Text style={styles.action}>리스트 비우기</Text>
             </Pressable>
           </View>
@@ -250,7 +260,7 @@ export default function ChecklistScreen() {
 const BORDER = "#e5e5e5";
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.white },
+  root: MobilePage,
   status: { marginTop: 40 },
 
   empty: {
@@ -258,7 +268,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 14,
-    paddingHorizontal: 40,
+    paddingHorizontal: 20,
   },
   emptyTitle: {
     fontFamily: FontFamily.semiBold,

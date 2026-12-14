@@ -34,5 +34,18 @@ export function toBase(unit: string): Base | null {
 export function pricePerBase(price: number, amount: number, unit: string) {
   const base = toBase(unit);
   if (!base || !Number.isFinite(price) || price <= 0 || !Number.isFinite(amount) || amount <= 0) return null;
-  return { kind: base.kind, label: base.label, value: price / (amount * base.factor) };
+  const baseAmount = amount * base.factor;
+  const value = price / baseAmount;
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return { kind: base.kind, label: base.label, value, baseAmount };
+}
+
+/** 같은 단위로 비교 가능한 가격에만 사용한다. */
+export function unitPriceSummary(label: string, inputPer: number, referencePer: number) {
+  const scale = label === "g" || label === "ml" ? 100 : 1;
+  const mine = Math.round(inputPer * scale);
+  const delta = mine - Math.round(referencePer * scale);
+  const amount = `${scale}${label}당 ${mine.toLocaleString("ko-KR")}원`;
+  if (delta === 0) return amount + (inputPer === referencePer ? "으로 평균과 같아요." : "으로 평균과 1원 미만 차이예요.");
+  return `${amount}으로 평균보다 ${Math.abs(delta).toLocaleString("ko-KR")}원 ${delta > 0 ? "비싸요" : "저렴해요"}.`;
 }

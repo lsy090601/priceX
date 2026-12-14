@@ -3,7 +3,6 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,10 +10,12 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppAlert } from "@/components/ui/app-alert";
 
 import { ProductThumb } from "@/components/product-thumb";
 import { ScreenHeader } from "@/components/screen-header";
 import { TabBar } from "@/components/tab-bar";
+import { PrimaryButton } from "@/components/ui/primary-button";
 import { Colors, FontFamily, MobilePage } from "@/constants/theme";
 import {
   listCart,
@@ -30,13 +31,15 @@ import { useSubmitGuard } from "@/hooks/use-submit-guard";
 const icons = {
   trash: require("../../../assets/images/cart/trash.svg"),
   plus: require("../../../assets/images/cart/plus.svg"),
+  basket: require("../../../assets/images/cart/done-basket.png"),
 };
 
 /**
  * Figma 363:370 — 장바구니
- * 체크한 품목이 있으면 그것만, 하나도 안 골랐으면 전체를 AI 분석합니다.
+ * 체크한 품목이 없으면 전체를 대상으로 조건을 정하고 비교 방법을 선택합니다.
  */
 export default function CartScreen() {
+  const showAlert = useAppAlert();
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<CartItem[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -69,7 +72,7 @@ export default function CartScreen() {
         await save();
       } catch {
         setItems(items);
-        Alert.alert("장바구니", "저장하지 못했어요. 다시 불러올게요.");
+        showAlert("장바구니", "저장하지 못했어요. 다시 불러올게요.");
         await reload();
       }
     });
@@ -109,7 +112,7 @@ export default function CartScreen() {
 
   const removeAll = () => {
     if (list.length === 0) return;
-    Alert.alert("전체 삭제", "장바구니를 모두 비울까요?", [
+    showAlert("전체 삭제", "장바구니를 모두 비울까요?", [
       { text: "취소", style: "cancel" },
       {
         text: "삭제",
@@ -133,37 +136,34 @@ export default function CartScreen() {
       {failed && items === null && (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>장바구니를 불러오지 못했어요</Text>
-          <Pressable style={styles.emptyButton} onPress={() => void reload()}>
+          <Pressable accessibilityRole="button" style={styles.emptyButton} onPress={() => void reload()}>
             <Text style={styles.emptyButtonText}>다시 불러오기</Text>
           </Pressable>
         </View>
       )}
 
       {items !== null && list.length === 0 && (
-        <View style={styles.empty}>
-          <Text style={styles.emptyText}>장바구니가 비어 있어요</Text>
-          <Pressable
-            style={styles.emptyButton}
-            onPress={() => router.push("/search")}
-          >
-            <Text style={styles.emptyButtonText}>상품 검색하러 가기</Text>
-          </Pressable>
-        </View>
+        <ScrollView style={styles.list} contentContainerStyle={styles.noItems}>
+          <Image source={icons.basket} style={styles.basket} contentFit="contain" />
+          <Text style={styles.emptyTitle}>장바구니가 비어 있어요</Text>
+          <PrimaryButton title="상품 검색하러 가기" style={styles.shopButton} onPress={() => router.push("/search")} />
+        </ScrollView>
       )}
 
       {list.length > 0 && (
         <ScrollView
+          style={styles.list}
           contentContainerStyle={styles.body}
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.listHead}>
             <Text style={styles.listTitle}>현재 장바구니</Text>
             <View style={styles.listActions}>
-              <Pressable onPress={removeAll} disabled={submitting} hitSlop={8}>
+              <Pressable accessibilityRole="button" onPress={removeAll} disabled={submitting} hitSlop={8}>
                 <Text style={styles.action}>전체 삭제</Text>
               </Pressable>
               <View style={styles.divider} />
-              <Pressable onPress={toggleAll} disabled={submitting} hitSlop={8}>
+              <Pressable accessibilityRole="button" onPress={toggleAll} disabled={submitting} hitSlop={8}>
                 <Text style={styles.action}>
                   {allChecked ? "전체 해제" : "전체 선택"}
                 </Text>
@@ -179,7 +179,7 @@ export default function CartScreen() {
                   disabled={submitting}
                   hitSlop={8}
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: item.checked }}
+                  aria-checked={item.checked}
                   accessibilityLabel={`${item.productName} 선택`}
                   style={styles.checkWrap}
                 >
@@ -195,6 +195,7 @@ export default function CartScreen() {
                     </Text>
                     <View style={styles.stepper}>
                       <Pressable
+                        accessibilityRole="button"
                         onPress={() => changeQuantity(item, -1)}
                         disabled={submitting}
                         hitSlop={8}
@@ -202,14 +203,15 @@ export default function CartScreen() {
                           item.quantity > 1 ? "수량 줄이기" : "장바구니에서 삭제"
                         }
                       >
-                        <Image
-                          source={icons.trash}
-                          style={styles.stepIcon}
-                          contentFit="contain"
-                        />
+                        {item.quantity > 1 ? (
+                          <View style={styles.stepIcon}><View style={styles.minus} /></View>
+                        ) : (
+                          <Image source={icons.trash} style={styles.stepIcon} contentFit="contain" />
+                        )}
                       </Pressable>
                       <Text style={styles.quantity}>{item.quantity}</Text>
                       <Pressable
+                        accessibilityRole="button"
                         onPress={() => changeQuantity(item, 1)}
                         disabled={submitting || item.quantity >= MAX_CART_QUANTITY}
                         hitSlop={8}
@@ -244,6 +246,10 @@ const styles = StyleSheet.create({
   disabledIcon: { opacity: 0.4 },
   root: MobilePage,
   status: { marginTop: 40 },
+  noItems: { flexGrow: 1, alignItems: "center", justifyContent: "center", gap: 19, paddingTop: 20, paddingBottom: 84 },
+  basket: { width: 115, height: 115 },
+  emptyTitle: { fontFamily: FontFamily.semiBold, color: Colors.resultTitle, fontSize: 21, lineHeight: 31, letterSpacing: -0.315 },
+  shopButton: { width: 203, height: 50 },
 
   empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
   emptyText: {
@@ -264,6 +270,7 @@ const styles = StyleSheet.create({
     color: Colors.white,
   },
 
+  list: { flex: 1 },
   body: { paddingTop: 30, paddingHorizontal: 20, paddingBottom: 20 },
   listHead: {
     flexDirection: "row",
@@ -312,7 +319,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
-  cardText: { flex: 1, gap: 26 },
+  cardText: { flex: 1, gap: 30 },
   itemName: {
     fontFamily: FontFamily.medium,
     fontSize: 18,
@@ -323,14 +330,15 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    gap: 16,
+    gap: 20,
     paddingHorizontal: 16,
     paddingVertical: 6,
     borderRadius: 100,
     backgroundColor: "#f7f7f7",
   },
   plusIcon: { width: 10, height: 10, margin: 3 },
-  stepIcon: { width: 16, height: 16 },
+  stepIcon: { width: 16, height: 16, alignItems: "center", justifyContent: "center" },
+  minus: { height: 1, width: 10, backgroundColor: Colors.black },
   quantity: {
     minWidth: 16,
     textAlign: "center",

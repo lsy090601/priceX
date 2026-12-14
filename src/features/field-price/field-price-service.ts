@@ -1,6 +1,6 @@
 import { requireSupabase } from "@/lib/supabase/client";
 
-import { pricePerBase } from "./units";
+import { pricePerBase, toBase } from "./units";
 
 export type FieldPriceInput = {
   productName: string;
@@ -9,8 +9,22 @@ export type FieldPriceInput = {
   unit: string;
 };
 
+// 입력 화면과 결과 화면에서 field_prices의 저장 범위를 동일하게 확인한다.
+export function fieldPriceProblem({ productName, price, amount, unit }: FieldPriceInput) {
+  if (!productName.trim()) return "식재료 이름을 입력해주세요.";
+  if (!Number.isInteger(price) || price <= 0) return "가격을 원 단위로 입력해주세요.";
+  if (price > 10_000_000) return "가격은 10,000,000원까지 입력할 수 있어요.";
+  if (!Number.isFinite(amount) || amount <= 0) return "중량 또는 수량을 입력해주세요.";
+  if (amount > 100_000) return "중량 또는 수량은 100,000까지 입력할 수 있어요.";
+  if (!toBase(unit)) return "단위를 선택해주세요.";
+  if (!pricePerBase(price, amount, unit)) return "중량 또는 수량을 확인해주세요.";
+  return null;
+}
+
 /** 입력한 가격을 저장합니다. */
 export async function saveFieldPrice(input: FieldPriceInput) {
+  const problem = fieldPriceProblem(input);
+  if (problem) throw new Error(problem);
   const { error } = await requireSupabase().from("field_prices").insert({
     product_name: input.productName.trim(),
     price: Math.round(input.price),
@@ -40,6 +54,8 @@ export type FieldPriceAnalysis = {
     perLabel: string;
     inputPer: number;
     referencePer: number;
+    /** 입력한 양으로 환산한 조사 평균가 */
+    referenceTotal: number;
   } | null;
 };
 
@@ -77,10 +93,11 @@ async function findProduce(name: string): Promise<ProduceRow | undefined> {
     .filter((w) => w.length > 0 && w !== name);
   const queries = new Set([name, ...words].map(query => produceAliases.get(query) ?? query));
   for (const query of queries) {
-    const { data } = await supabase.rpc("search_produce_prices", {
+    const { data, error } = await supabase.rpc("search_produce_prices", {
       search_query: query,
       result_limit: 50,
     });
+    if (error) throw error;
     const row = ((data ?? []) as ProduceRow[]).find((r) => r.item_name === query);
     if (row) return row;
   }
@@ -122,6 +139,7 @@ export async function analyzeFieldPrice(
           perLabel: mine.label,
           inputPer: mine.value,
           referencePer: theirs.value,
+          referenceTotal: Math.round(theirs.value * mine.baseAmount),
         },
       };
     }
@@ -133,6 +151,7 @@ export async function analyzeFieldPrice(
     search_query: name,
     result_limit: 5,
   });
+  if (packaged.error) throw packaged.error;
   const product = ((packaged.data ?? []) as PackagedRow[])[0];
   if (product) {
     return {

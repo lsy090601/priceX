@@ -1,7 +1,8 @@
 import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppAlert } from "@/components/ui/app-alert";
 
 import { displayStoreName } from "@/features/product/store-type";
 import { address } from "@/features/product/locations";
@@ -14,6 +15,7 @@ const icons = {
 };
 
 export default function StoreGuideScreen() {
+  const showAlert = useAppAlert();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ store?: string; items?: string }>();
   const store = typeof params.store === "string" ? params.store : "";
@@ -54,7 +56,7 @@ export default function StoreGuideScreen() {
               accessibilityRole="link"
               accessibilityLabel={name + " 네이버 지도에서 찾기"}
               onPress={() => Linking.openURL("https://map.naver.com/p/search/" + encodeURIComponent(query))
-                .catch(() => Alert.alert("지도를 열 수 없어요", "네이버 지도에서 매장 이름을 검색해 주세요."))}
+                .catch(() => showAlert("지도를 열 수 없어요", "네이버 지도에서 매장 이름을 검색해 주세요."))}
             >
               <Text style={styles.mapText}>네이버 지도에서 매장 찾기  ↗</Text>
             </Pressable>

@@ -4,9 +4,9 @@ import { StyleSheet, View } from "react-native";
 const character = require("../../assets/images/final/character.png");
 
 // 최종 시안의 image 16은 한 장의 원본에 캐릭터가 여럿 있어 오른쪽 위만 좌우 반전해 쓴다.
-export function PriceMascot({ small = false }: { small?: boolean }) {
+export function PriceMascot({ small = false, size }: { small?: boolean; size?: { width: number; height: number } }) {
   return (
-    <View style={[styles.frame, small ? styles.home : styles.trend]} accessible={false}>
+    <View style={[styles.frame, size ?? (small ? styles.home : styles.trend)]} accessible={false}>
       <Image source={character} style={styles.sprite} contentFit="fill" />
     </View>
   );

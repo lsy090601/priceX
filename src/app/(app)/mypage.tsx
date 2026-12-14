@@ -1,8 +1,9 @@
 import { router } from "expo-router";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppAlert } from "@/components/ui/app-alert";
 import { TabBar } from "@/components/tab-bar";
-import { Colors, FontFamily } from "@/constants/theme";
+import { Colors, FontFamily, MobilePage } from "@/constants/theme";
 import { useAuth } from "@/features/auth/auth-provider";
 import { useSubmitGuard } from "@/hooks/use-submit-guard";
 
@@ -13,12 +14,13 @@ const links = [
 ] as const;
 
 export default function MyPage() {
+  const showAlert = useAppAlert();
   const { user, signOut } = useAuth();
   const { top } = useSafeAreaInsets();
   const { submitting, run } = useSubmitGuard();
   const logout = () => run(async () => {
     try { await signOut(); }
-    catch { Alert.alert("로그아웃하지 못했어요", "네트워크를 확인하고 다시 시도해 주세요."); }
+    catch { showAlert("로그아웃하지 못했어요", "네트워크를 확인하고 다시 시도해 주세요."); }
   });
   return (
     <View style={[styles.root, { paddingTop: top }]}>
@@ -27,7 +29,7 @@ export default function MyPage() {
         <View style={styles.account}>
           <Text style={styles.label}>로그인 계정</Text>
           <Text selectable style={styles.email}>{user?.email ?? "연결된 계정"}</Text>
-          <Text style={styles.meta}>가입일  {user?.created_at.slice(0, 10)}</Text>
+          {!!user?.created_at && <Text style={styles.meta}>가입일  {user.created_at.slice(0, 10)}</Text>}
         </View>
         <Text style={styles.section}>내 장보기</Text>
         {links.map(([path, label]) => (
@@ -46,7 +48,7 @@ export default function MyPage() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.white },
+  root: MobilePage,
   content: { padding: 22, paddingBottom: 44 },
   title: { fontFamily: FontFamily.semiBold, fontSize: 25, color: Colors.text, marginBottom: 24 },
   account: { backgroundColor: "#eef8f0", borderRadius: 18, padding: 20, gap: 8 },

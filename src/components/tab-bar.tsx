@@ -74,7 +74,7 @@ function TabItem({
       style={styles.item}
       onPress={onPress}
       accessibilityRole="tab"
-      accessibilityState={{ selected: !!active }}
+      aria-selected={!!active}
     >
       <View style={styles.iconBox}>
         <Image source={icon} style={iconSize} tintColor={active ? Colors.primary : undefined} contentFit="contain" />

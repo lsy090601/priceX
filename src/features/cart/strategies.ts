@@ -1,5 +1,5 @@
 import type { PriceTagReading } from "@/features/field-price/price-tag-service";
-import { distance } from "@/features/product/locations";
+import { distance, storeSearchKey } from "@/features/product/locations";
 import { displayStoreName } from "@/features/product/store-type";
 import type { ProductDetail, StoreOffer } from "@/features/product/product-service";
 import { koreanDate, produceSurveyAge } from "@/features/forecast/produce-forecast";
@@ -68,12 +68,12 @@ function candidate({ item, detail, local }: BasketSource, pref: Preferences, fie
   if (item.kind === "produce" && !source.region) {
     return { line: { ...line, status: "average", unitPrice: source.price }, offers: [] };
   }
-  const keywords = pref.store.trim().toLowerCase().split(/[,，]/).map(k => k.replace(/\s/g, "")).filter(Boolean);
+  const keywords = pref.store.split(/[,，]/).map(storeSearchKey).filter(Boolean);
   const offers = source.offers.filter(o =>
     o.price > 0 && (!pref.district || pref.district === "서울" || o.district === pref.district) &&
     (!pref.district || !pref.anchor || (distance(pref.anchor, o.storeName) ?? Infinity) <= pref.radius) &&
     (pref.type === "any" || o.storeType === pref.type) &&
-    (!keywords.length || keywords.some(k => displayStoreName(o.storeName).toLowerCase().replace(/\s/g, "").includes(k)))
+    (!keywords.length || keywords.some(k => storeSearchKey(displayStoreName(o.storeName)).includes(k)))
   );
   return { line: { ...line, status: offers.length ? "store" : "no-store" }, offers };
 }

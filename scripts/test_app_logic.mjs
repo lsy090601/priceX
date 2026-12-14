@@ -262,14 +262,17 @@ test("do not forecast with old, missing or invalid inputs", () => {
   }
 });
 
-test("cart stops at 99 on screen and in storage", () => {
+test("cart respects the quantity limit and waits for confirmation before clearing", async () => {
   const item = { id: 1, kind: "produce", productName: "양파", quantity: 98, checked: false };
   let items = [item];
   let persisted = null;
   let stateCalls = 0;
+  let prompt;
+  let removed;
   const cart = load("cart/cart-service", {
     "@/lib/supabase/client": { requireSupabase: () => ({ from: () => ({
       update: patch => ({ eq: () => { persisted = patch.quantity; return { error: null }; } }),
+      delete: () => ({ in: (col, ids) => { removed = ids; return { error: null }; } }),
     }) }) },
   });
   const node = (type, props) => ({ type, props });
@@ -287,11 +290,14 @@ test("cart stops at 99 on screen and in storage", () => {
     "@/components/product-thumb": {},
     "@/components/screen-header": {},
     "@/components/tab-bar": {},
+    "@/components/ui/app-alert": { useAppAlert: () => (title, message, buttons) => { prompt = buttons; } },
+    "@/components/ui/primary-button": {},
     "@/features/cart/cart-service": cart,
     "@/features/cart/conditions": {},
     "@/hooks/use-submit-guard": { useSubmitGuard: () => ({ submitting: false, run: task => task() }) },
     "../../../assets/images/cart/trash.svg": {},
     "../../../assets/images/cart/plus.svg": {},
+    "../../../assets/images/cart/done-basket.png": {},
   });
   function nodes(value) {
     if (Array.isArray(value)) return value.flatMap(nodes);
@@ -311,6 +317,20 @@ test("cart stops at 99 on screen and in storage", () => {
   button.onPress();
   assert.equal(items[0].quantity, 99);
   assert.equal(persisted, null);
+
+  stateCalls = 0;
+  const screen = nodes(CartScreen());
+  const clear = screen.find(({ props }) => props.accessibilityRole === "button" &&
+    props.children?.props?.children === "전체 삭제");
+  assert.ok(screen.some(({ props }) => props.accessibilityLabel === "수량 줄이기"));
+  clear.props.onPress();
+  prompt.find(b => b.style === "cancel").onPress?.();
+  assert.equal(items.length, 1);
+  assert.equal(removed, undefined);
+  clear.props.onPress();
+  prompt.find(b => b.style === "destructive").onPress();
+  assert.deepEqual(removed, [1]);
+  assert.deepEqual(items, []);
 });
 
 test("checklist submits priced lines in one replacement call", async () => {
@@ -400,13 +420,46 @@ test("field price compares additional ingredients using the same selling unit", 
   const mushroom = await analyzeFieldPrice({productName: "새송이 1kg", amount: 1, unit: "kg", price: 10000});
   assert.equal(mushroom.reference.name, "새송이버섯");
   assert.equal(mushroom.comparison.diffPct, -16.7);
+  assert.equal(mushroom.comparison.referenceTotal, 12000);
 
   const fish = {productName: "고등어", amount: 2, unit: "마리", price: 6400};
   const comparable = await analyzeFieldPrice(fish);
   assert.equal(comparable.reference.inspectedAt, "2026-12-01");
   assert.equal(comparable.reference.specification, "국산(신선 냉장) · 大");
   assert.equal(comparable.comparison.diffPct, -20);
+  assert.equal(comparable.comparison.referenceTotal, 8000);
   assert.equal((await analyzeFieldPrice({...fish, unit: "손"})).comparison, null);
+});
+
+test("unit price wording uses one counter and scales grams and millilitres consistently", () => {
+  const { unitPriceSummary } = load("field-price/units");
+  assert.equal(unitPriceSummary("개", 1590, 1820.2), "1개당 1,590원으로 평균보다 230원 저렴해요.");
+  assert.equal(unitPriceSummary("포기", 3000, 3000), "1포기당 3,000원으로 평균과 같아요.");
+  assert.equal(unitPriceSummary("마리", 3200, 4000), "1마리당 3,200원으로 평균보다 800원 저렴해요.");
+  assert.equal(unitPriceSummary("g", 10, 12), "100g당 1,000원으로 평균보다 200원 저렴해요.");
+  assert.equal(unitPriceSummary("ml", 2.3, 2), "100ml당 230원으로 평균보다 30원 비싸요.");
+});
+
+test("invalid field prices are rejected before storage and a failed price lookup is retryable", async () => {
+  let writes = 0;
+  const { saveFieldPrice, fieldPriceProblem, analyzeFieldPrice } = load("field-price/field-price-service", {
+    "./units": load("field-price/units"),
+    "@/lib/supabase/client": { requireSupabase: () => ({
+      from: () => ({ insert: async () => { writes++; return { error: null }; } }),
+      rpc: async () => ({ error: new Error("offline") }),
+    }) },
+  });
+  const valid = { productName: "사과", price: 15900, amount: 10, unit: "개" };
+  for (const patch of [{ productName: " " }, { amount: 0 }, { amount: 100001 }, { price: 10000001 },
+    { price: Infinity }, { amount: NaN }, { unit: "상자" }]) {
+    const entry = { ...valid, ...patch };
+    assert.ok(fieldPriceProblem(entry));
+    await assert.rejects(saveFieldPrice(entry));
+  }
+  assert.equal(writes, 0);
+  await saveFieldPrice(valid);
+  await assert.rejects(analyzeFieldPrice(valid), /offline/);
+  assert.equal(writes, 1);
 });
 test("camera sends JPEG to read-price-tag and handles unavailable service", async () => {
   let calls = 0;
@@ -522,6 +575,39 @@ test("compare optimizer with a brute force oracle on varying prices, gaps and qu
     assert.equal(opt(2),Math.min(...candidates.flatMap(a=>candidates.map(b=>cost([a,b])))));
     assert.equal(opt(0),cost(candidates));
   }
+});
+
+test("store search and comparison agree on branch names with spaces and parentheses", () => {
+  const branch = "도봉구 이마트(창동점)";
+  assert.deepEqual(userLocations.searchAnchors("도봉구", "이마트 창동점"), [branch]);
+  assert.deepEqual(userLocations.searchAnchors("서울", "이마트（창동점）"), [branch]);
+  assert.deepEqual(userLocations.searchAnchors("강동구", "창동점"), []);
+  assert.ok(userLocations.searchAnchors("도봉구", "창동").length > 1);
+  const row = fixtureProduct(1, "신라면(5개입)", 4203, [4150]);
+  row.local = { ...row.detail, region: "seoul", inspectedAt: day,
+    offers: [{ storeName: branch, district: "도봉구", storeType: "mart", price: 4150 }] };
+  const prefs = { district: "도봉구", anchor: branch, radius: 1000, store: "양재점， 이마트 창동점" };
+  assert.deepEqual(planFor([row], prefs).best.stores, [branch]);
+  assert.equal(planFor([row], { ...prefs, store: "양재점" }).checked, 0);
+});
+
+test("the same local cart moves from one store to two only when the smaller budget needs it", () => {
+  const market = "도봉구 창동골목시장", mart = "도봉구 이마트(창동점)";
+  const items = original.map(({ item }, i) => ({
+    item, detail: null, local: {
+      kind: item.kind, region: "seoul", inspectedAt: day, price: [18202,3642,4203][i],
+      offers: [
+        { storeName: market, district: "도봉구", storeType: "market", price: [8330,2500,4800][i] },
+        { storeName: mart, district: "도봉구", storeType: "mart", price: [14000,4000,4150][i] },
+      ],
+    },
+  }));
+  const pref = { district: "도봉구", anchor: market, radius: 5000, store: "창동골목시장, 이마트 창동점" };
+  const single = planFor(items, { ...pref, budget: 24000 }).best;
+  assert.deepEqual([single.visits, single.total], [1,23960]);
+  const split = planFor(items, { ...pref, budget: 23500 }).best;
+  assert.deepEqual([split.visits, split.total], [2,23310]);
+  assert.equal(planFor(items, { ...pref, budget: 23500, limit: 1 }).best.total, 23960);
 });
 
 test("Seoul snapshot links real comparable packs; district and distance filters exclude unknowns", () => {

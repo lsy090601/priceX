@@ -22,6 +22,15 @@ export const Colors = {
   success: '#007529',
   successBackground: '#e6f2ea',
   disabled: '#c8c8c8',
+  optionText: '#4f4f4f',
+  optionInactive: '#eaeaea',
+  optionHint: '#979797',
+  areaField: '#eeffed',
+  areaPanel: '#d9f8d7',
+  resultTitle: '#16261e',
+  resultBody: '#596860',
+  resultCard: '#f2f7f3',
+  resultDivider: '#d8e9dc',
 } as const;
 
 export const Radius = {
@@ -67,7 +76,7 @@ export const Spacing = {
 export const MobilePage = {
   flex: 1,
   width: '100%',
-  maxWidth: 480,
+  maxWidth: process.env.EXPO_OS === 'web' ? 393 : 480,
   alignSelf: 'center',
   backgroundColor: Colors.white,
 } as const;

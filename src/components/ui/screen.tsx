@@ -2,7 +2,7 @@ import type { PropsWithChildren } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Colors, Spacing } from '@/constants/theme';
+import { Colors, MobilePage, Spacing } from '@/constants/theme';
 
 type Props = PropsWithChildren<{
   contentStyle?: ViewStyle;
@@ -35,7 +35,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignSelf: 'center',
     width: '100%',
-    maxWidth: 480,
+    maxWidth: MobilePage.maxWidth,
     paddingHorizontal: Spacing.screenX,
     paddingBottom: Spacing.xl,
   },
