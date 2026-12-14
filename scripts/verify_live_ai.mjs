@@ -25,7 +25,7 @@ async function call(label, path, { method = "POST", body, token, privileged = fa
   });
   console.log("QA", label, "HTTP", response.status, Date.now() - start, "ms");
   if (!response.ok) throw new Error("Request failed");
-  return method === "DELETE" ? null : response.json();
+  return method === "DELETE" || response.status === 204 ? null : response.json();
 }
 
 function check(ok) {
@@ -54,6 +54,33 @@ async function run() {
       return session.access_token;
     };
     let token = await signIn(initial);
+    if (process.argv[2] === "--basket") {
+      const list = [
+        {kind:"produce", product_name:"배", quantity:2, unit_label:"1개",
+          store_name:"테스트시장", unit_price:1800, average_price:2000},
+        {kind:"produce", product_name:"감자", quantity:1, unit_label:"100g",
+          store_name:"테스트시장", unit_price:500, average_price:600},
+      ];
+      await call("save-synthetic-list", "/rest/v1/rpc/replace_shopping_list", { token, body:{items:list} });
+      const saved = await call("read-synthetic-list", "/rest/v1/shopping_list_items?select=quantity,unit_price,store_name&user_id=eq." + account.id, {token,method:"GET"});
+      check(saved.length === 2 && saved.every(x => x.store_name === "테스트시장") &&
+        saved.reduce((v,x) => v+x.quantity*x.unit_price,0) === 4100);
+      const basket = {
+        budget:4000, priority:"balanced", horizon:"today", visitLimit:2, extraStop:2000,
+        total:4100, baseline:4600, visits:1, missing:0, unassigned:0, options:[{visits:1, total:4100}],
+        items:list.map(i => ({name:i.product_name,quantity:i.quantity,unit:i.unit_label,
+          price:i.unit_price,average:i.average_price,surveyed:"2026-12-07",source:"store",
+          action:"방문 전 가격 확인",forecast:null})),
+        actions:["배 1개당 1,750원 이하여야 예산에 맞아요.", "감자 100g 가격을 확인하세요."],
+      };
+      const {provider,strategy} = await call("basket-analysis", "/functions/v1/purchase-advice", {
+        token, body:{ provider:"openai", basket },
+      });
+      check(provider === "openai" && Number.isInteger(strategy?.index) && basket.actions[strategy.index] &&
+        /[가-힣]/.test(strategy.guidance) && !/\d/.test(strategy.guidance));
+      console.log("QA basket strategy and checklist passed");
+      return;
+    }
     try {
       // Generate without sending a message. Verify only this run's test user.
       const recovery = await call("recovery-link", "/auth/v1/admin/generate_link", {
@@ -97,8 +124,8 @@ async function run() {
   }
 }
 
-if (process.argv[2] !== "--live") {
-  console.log("No requests sent. Use --live for a temporary account and two OpenAI requests.");
+if (!["--live", "--basket"].includes(process.argv[2])) {
+  console.log("No requests sent. Use --live for two OpenAI requests or --basket for one request and a temporary checklist.");
 } else {
   try { await run(); } catch { recordFailure(); }
   if (failed) process.exitCode = 1;

@@ -51,7 +51,7 @@ export async function listChecklist(): Promise<ChecklistItem[]> {
 }
 
 /**
- * AI 장보기 추천에서 "결정하기"를 누르면, 추천 결과로 장보기 리스트를 새로 만듭니다.
+ * AI 장보기 추천에서 리스트 교체를 확인하면, 추천 결과로 장보기 리스트를 새로 만듭니다.
  * 이전 리스트는 지우고 교체합니다. 가격을 알 수 없었던 품목은 담지 않습니다.
  */
 export async function saveChecklistFromPlan(lines: PlanLine[]) {

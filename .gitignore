@@ -37,6 +37,9 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 data/*.json
+!data/seoul_catalog.json
+!data/seoul_retail.json
+!data/seoul_locations.json
 
 # TypeScript and OS files
 *.tsbuildinfo

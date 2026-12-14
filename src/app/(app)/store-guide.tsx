@@ -3,6 +3,7 @@ import { useLocalSearchParams } from "expo-router";
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { address } from "@/features/product/locations";
 import { ScreenHeader } from "@/components/screen-header";
 import { Colors, FontFamily } from "@/constants/theme";
 
@@ -46,6 +47,7 @@ export default function StoreGuideScreen() {
         >
           <Text style={styles.mapText}>네이버 지도에서 매장 찾기  ↗</Text>
         </Pressable>
+        {!!address(store) && <Text style={styles.address}>서울시 등록 주소 · {address(store)}</Text>}
         <Text style={styles.address}>매장명으로 검색해요. 지도에서 지점과 주소, 영업시간을 확인해 주세요.</Text>
       </ScrollView>
     </View>

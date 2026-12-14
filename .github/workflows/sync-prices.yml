@@ -4,7 +4,7 @@ on:
     inputs:
       source:
         type: choice
-        options: [both, produce, packaged, check, history, ai-test, produce-history]
+        options: [both, produce, packaged, check, history, ai-test, produce-history, seoul]
         default: both
   schedule:
     - cron: '17 10 * * *' # 매일 한국 시간 19:17
@@ -21,10 +21,12 @@ jobs:
             inputs.source == 'produce-history' && '["produce-history"]' ||
             inputs.source == 'ai-test' && '["ai-test"]' ||
             inputs.source == 'history' && '["history"]' ||
+            inputs.source == 'seoul' && '["seoul"]' ||
             inputs.source == 'check' && '["check"]' ||
-            (github.event.schedule == '17 10 * * *' || inputs.source == 'produce') && '["produce"]' ||
+            github.event.schedule == '17 10 * * *' && '["produce","seoul"]' ||
+            inputs.source == 'produce' && '["produce"]' ||
             (github.event.schedule == '17 22 14 * *' || inputs.source == 'packaged') && '["packaged"]' ||
-            '["produce","packaged"]') }}
+            '["produce","packaged","seoul"]') }}
     runs-on: ubuntu-latest
     concurrency:
       group: sync-prices-${{ matrix.source }}
@@ -62,6 +64,12 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python scripts/import_price_history.py --snapshot --batch-size 1000
+      - name: Collect Seoul retail surveys
+        if: matrix.source == 'seoul'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python scripts/sync_seoul.py --publish
       - name: Collect and refresh prices
         id: collect
         if: matrix.source == 'produce' || matrix.source == 'packaged'

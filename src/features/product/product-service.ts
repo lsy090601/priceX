@@ -1,10 +1,15 @@
 import { requireSupabase } from "@/lib/supabase/client";
 
+import { isLocalProduct, loadSeoul, seoulDetail } from "./seoul";
+import { forecastProduce } from "@/features/forecast/produce-forecast";
 import { getStoreType, type StoreType } from "./store-type";
 
 export type ProductKind = "produce" | "packaged";
 
 export type StoreOffer = {
+  district?: string;
+  weekAgo?: number | null;
+  inspectedAt?: string;
   storeName: string;
   storeType: StoreType;
   price: number;
@@ -12,7 +17,17 @@ export type StoreOffer = {
   isOnePlusOne: boolean;
 };
 
+export type Outlook = {
+  predictedFor: string;
+  predictedPrice: number;
+  direction: "up" | "stable" | "down";
+  confidence: "low" | "medium" | "high";
+};
+
 export type ProductDetail = {
+  region?: "seoul";
+  description?: string;
+  outlook?: Outlook | null;
   kind: ProductKind;
   name: string;
   /** 신선식품은 조사 가격, 가공식품은 판매점 평균 가격 */
@@ -28,10 +43,14 @@ export type ProductDetail = {
 
 type ProduceRow = {
   item_name: string;
+  variety_name: string;
+  grade_name: string;
   unit: string;
   unit_size: number;
   inspected_at: string;
   price: number;
+  price_1w_ago: number | null;
+  price_1m_ago: number | null;
   change_pct_1w: number | null;
 };
 
@@ -51,6 +70,11 @@ export async function fetchProductDetail(
   kind: ProductKind,
   name: string,
 ): Promise<ProductDetail> {
+  if (isLocalProduct(kind, name)) {
+    const detail = seoulDetail(await loadSeoul(), kind, name);
+    if (!detail) throw new Error("서울시 최신 조사 자료가 없어요.");
+    return detail;
+  }
   const supabase = requireSupabase();
 
   if (kind === "produce") {
@@ -69,6 +93,8 @@ export async function fetchProductDetail(
       inspectedAt: row.inspected_at,
       changePct: row.change_pct_1w,
       offers: [],
+      description: [row.variety_name, row.grade_name].filter(Boolean).join(" · "),
+      outlook: forecastProduce(row),
     };
   }
 
@@ -76,7 +102,7 @@ export async function fetchProductDetail(
     target_product: name,
   });
   if (error) throw error;
-  const rows = (data ?? []) as CompareRow[];
+  const rows = ((data ?? []) as CompareRow[]).filter(r => r.price > 0 && r.store_name.trim());
   if (rows.length === 0) throw new Error(`가격 정보를 찾지 못했어요: ${name}`);
 
   const offers: StoreOffer[] = rows

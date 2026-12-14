@@ -24,6 +24,7 @@ import {
   setCartQuantity,
   type CartItem,
 } from "@/features/cart/cart-service";
+import { PlannerLaunch } from "@/features/cart/conditions";
 import { useSubmitGuard } from "@/hooks/use-submit-guard";
 
 const icons = {
@@ -230,18 +231,7 @@ export default function CartScreen() {
         </ScrollView>
       )}
 
-      {list.length > 0 && (
-        <View style={styles.footer}>
-          <Pressable
-            style={styles.analyze}
-            onPress={() => router.push("/plan")}
-            disabled={submitting}
-            accessibilityRole="button"
-          >
-            <Text style={styles.analyzeText}>장바구니 AI 분석</Text>
-          </Pressable>
-        </View>
-      )}
+      {list.length > 0 && <PlannerLaunch items={list} disabled={submitting} />}
 
       <TabBar active="cart" />
     </View>
@@ -348,18 +338,4 @@ const styles = StyleSheet.create({
     color: Colors.black,
   },
 
-  footer: { paddingHorizontal: 20, paddingVertical: 12, backgroundColor: Colors.white },
-  analyze: {
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 20,
-    borderRadius: 10,
-    backgroundColor: Colors.primary,
-  },
-  analyzeText: {
-    fontFamily: FontFamily.medium,
-    fontSize: 16,
-    fontWeight: "500",
-    color: Colors.white,
-  },
 });

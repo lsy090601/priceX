@@ -8,6 +8,7 @@ const migrations = [
   "202610240004_produce_prices",
   "202610240007_produce_price_history_columns",
   "202612130002_expand_produce_prices",
+  "202612140001_seoul_retail_surveys",
 ];
 const search = (term, limit = 20) => db.query(
   "select item_name, variety_name, price, unit from public.search_produce_prices($1, $2)",
@@ -49,6 +50,23 @@ try {
   assert.equal((await search("호박", 1)).rows[0].item_name, "호박");
   assert.deepEqual((await search(" ")).rows, []);
   console.log("Additional categories, specific varieties and legacy search names passed.");
+  const fixture = JSON.parse(readFileSync(new URL("../data/seoul_retail.json", import.meta.url), "utf8"));
+  const put = () => db.query(
+    "insert into seoul_retail_surveys (through,stores,products) values ($1, $2, $3) " +
+    "on conflict (through) do update set stores = excluded.stores, products = excluded.products",
+    [fixture.through, JSON.stringify(fixture.stores), JSON.stringify(fixture.products)],
+  );
+  await db.exec("reset role; alter role service_role bypassrls; set role service_role;");
+  await put();
+  await put();
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec("reset role; set role " + role);
+    const { rows } = await db.query("select stores,products from seoul_retail_surveys order by through desc limit 1");
+    assert.deepEqual(rows, [{stores:fixture.stores, products:fixture.products}]);
+    await assert.rejects(put(), /permission denied|row-level security/);
+    await assert.rejects(db.exec("delete from seoul_retail_surveys"), /permission denied/);
+  }
+  console.log("Seoul survey publish, idempotent upsert and read-only client roles passed.");
 } finally {
   await db.close();
 }

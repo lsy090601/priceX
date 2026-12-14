@@ -1,62 +1,65 @@
-import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Colors, FontFamily } from "@/constants/theme";
-import type { Plan } from "@/features/cart/plan";
-import { explainAdvice, type AiPurchaseAdvice } from "./ai-advice-service";
-import type { PurchaseAdvice } from "./purchase-advice";
+import { useEffect, useMemo, useState } from "react";
+import { Image } from "expo-image";
+import { StyleSheet, Text, View } from "react-native";
+import { Colors } from "@/constants/theme";
+import type { Preferences, Strategy } from "@/features/cart/strategies";
+import { analyzeBasket, describeBasket, type Reasoning } from "./basket-analysis";
 
-function describePlan(plan: Plan): PurchaseAdvice {
-  const included = plan.lines.filter(line => line.unitPrice !== null);
-  const excluded = plan.lines.length - included.length;
-  const stores = new Set(included.map(line => line.storeName).filter(Boolean));
-  const dates = included.flatMap(line => line.inspectedAt ? [line.inspectedAt] : []).sort();
-  const actions = ["구매 전 매장 가격과 할인 조건을 확인하세요."];
-  if (stores.size > 1) actions.push(`${stores.size}곳을 방문할 때 드는 시간과 교통비도 고려하세요.`);
-  if (included.some(line => line.status === "average")) actions.push("신선식품은 평균가를 적용했어요.");
-  if (excluded) actions.push(`가격이 없는 ${excluded}개 품목은 제외했어요.`);
-  const delta = plan.baseline - plan.total;
-  const comparison = delta === 0 ? "평균과 같아요." :
-    `평균보다 ${Math.abs(delta).toLocaleString("ko-KR")}원 ${delta > 0 ? "낮아요" : "높아요"}.`;
-  return {
-    title: "장보기 조언",
-    summary: `${included.length}개 품목의 합계는 ${plan.total.toLocaleString("ko-KR")}원으로 ${comparison}`,
-    actions, assessments: [], dataAsOf: dates[0] ?? null,
-  };
-}
+export function PlanAdvice({ plan, options, pref, ai, selected }: {
+  plan: Strategy; options: Strategy[]; pref: Preferences; ai: boolean; selected: Strategy;
+}) {
+  const advice = useMemo(() => describeBasket(plan, options, pref), [plan, options, pref]);
+  const [answer, setAnswer] = useState<{ for: typeof advice; result: Reasoning | null } | null>(null);
+  const large = plan.lines.length > 25;
+  const comparable = !plan.lines.some(l => l.averagePrice === null);
+  const enabled = ai && !large && !advice.facts.missing && comparable;
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    let disposed = false;
+    const timeout = setTimeout(() => controller.abort(), 20_000);
+    void analyzeBasket(advice.facts, controller.signal).then(result => {
+      clearTimeout(timeout);
+      if (!disposed) setAnswer({ for: advice, result });
+    });
+    return () => {
+      disposed = true;
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [advice, enabled]);
 
-export function PlanAdvice({ plan }: { plan: Plan }) {
-  const [result, setResult] = useState<AiPurchaseAdvice | null>(null);
-  const [loading, setLoading] = useState(false);
-  const request = async () => {
-    if (loading) return;
-    setLoading(true);
-    try {
-      setResult(await explainAdvice(describePlan(plan)));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const active = selected === plan;
+  const done = answer?.for === advice;
+  const result = active && done && enabled ? answer.result : null;
+  const facts = active ? advice : describeBasket(selected, options, pref);
+  const label = !active ? "선택한 조합" : !ai ? "가격 분석" : large ? "가격 분석 · AI는 최대 25품목" :
+    advice.facts.missing ? "가격 분석 · 일부 품목 미확인" : !comparable ? "가격 분석 · 비교 평균 미확인" : !done ? "AI가 분석하고 있어요…" :
+    result ? "AI 장보기 분석" : "가격 분석 · AI 연결 불가";
+
   return (
-    <View style={styles.card}>
+    <View style={s.card}>
+      <View style={s.top}>
+        <Image source={require("../../../assets/images/home/ai-mascot.png")} style={s.icon} contentFit="contain" />
+        <View style={s.copy}>
+          <Text style={s.label} accessibilityLiveRegion="polite">{label}</Text>
+          <Text style={s.head}>{facts.title}</Text>
+        </View>
+      </View>
+      <Text style={s.body}>{facts.fixed}</Text>
       {result && <>
-        <Text style={styles.title}>{result.source === "openai" ? "AI 장보기 조언" : "계산 기준 안내 · AI 연결 불가"}</Text>
-        <Text style={styles.body}>{result.summary}</Text>
-        {result.actions.map((action, i) => (
-          <Text key={i} style={styles.body}>{result.source === "openai" && i === 0 ? "AI 팁 · " : "• "}{action}</Text>
-        ))}
-      </>}
-      {result?.source !== "openai" && <>
-        <Pressable accessibilityRole="button" onPress={request} disabled={loading}>
-          <Text style={styles.title}>{loading ? "조언을 작성하고 있어요…" : result ? "다시 시도하기" : "AI 장보기 조언 받기  →"}</Text>
-        </Pressable>
-        <Text style={styles.body}>조언을 요청하면 합계, 평균가 비교, 조사일과 구매 조건을 OpenAI에 보내요.</Text>
+        {result.action !== facts.fixed && <Text style={s.body}>{result.action}</Text>}
+        <Text style={s.body}>{result.guidance}</Text>
       </>}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: { marginTop: 18, padding: 16, borderRadius: 14, backgroundColor: "#f0f8f1", gap: 8 },
-  title: { fontFamily: FontFamily.medium, fontSize: 16, color: "#146342", paddingVertical: 6 },
-  body: { fontFamily: FontFamily.regular, fontSize: 14, lineHeight: 21, color: Colors.text },
+const s = StyleSheet.create({
+  card: { backgroundColor: "#eaf7ed", borderRadius: 18, gap: 9, padding: 17 },
+  top: { flexDirection: "row", gap: 10, alignItems: "center" },
+  icon: { width: 44, height: 44 },
+  copy: { flex: 1, gap: 3 },
+  label: { color: Colors.primary, fontSize: 12, fontWeight: "700" },
+  head: { color: "#103e25", fontSize: 17, lineHeight: 24, fontWeight: "700" },
+  body: { color: "#264c37", fontSize: 14, lineHeight: 21 },
 });

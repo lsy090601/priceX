@@ -152,3 +152,40 @@ test("tag handles PNG input, rejects incompatible formats and normalizes output"
   assert.deepEqual((await res.json()).reading,{name:null,price:null,amount:null,unit:null});
   assert.equal(checkRequest(bad)[1].image_url,"data:image/jpeg;base64,/9j/2Q==");
 });
+
+const basket = {
+  budget:40000, priority:"balanced", horizon:"today", visitLimit:1, extraStop:2000,
+  total:44196, baseline:44249, visits:1, missing:0, unassigned:2,
+  options:[{visits:1,total:44196}],
+  items:[
+    {name:"사과",quantity:2,unit:"10개",price:18202,average:18202,surveyed:"2026-12-01",source:"average",action:"현장 가격 확인",forecast:null},
+    {name:"감귤",quantity:1,unit:"10개",price:3642,average:3642,surveyed:"2026-12-01",source:"average",action:"현장 가격 확인",forecast:null},
+    {name:"신라면(5개입)",quantity:1,unit:null,price:4150,average:4203,surveyed:"2026-11-20",source:"store",action:"가격 확인",forecast:null},
+  ],
+  actions:["사과 10개당 16,104원 이하인지 확인하세요.","신라면의 할인 조건을 확인하세요."],
+};
+test("basket strategy keeps numeric decisions local and forwards allowlisted fields only",async()=>{
+  const answer={index:0,guidance:"예산을 맞추려면 비중이 큰 사과 가격부터 확인해 보세요."};
+  const api=handler("purchase-advice",{output:completion(answer)});
+  const reply=await api.post({provider:"openai",basket:{...basket,email:"private",
+    items:basket.items.map(i=>({...i,store:"private"}))}});
+  assert.equal(reply.status,200);
+  assert.deepEqual(await reply.json(),{provider:"openai",strategy:answer});
+  const prompt=JSON.parse(checkRequest(api)[0].text);
+  assert.deepEqual(prompt.items,basket.items);
+  assert.equal(prompt.total,44196);
+  assert.equal(prompt.options[0].visits,1);
+  assert.equal(api.calls[0].body.text.format.name,"basket_strategy");
+});
+test("invalid totals, unknown actions and invented price advice cannot become AI recommendations",async()=>{
+  const api=handler("purchase-advice");
+  for(const invalid of [{items:[]},{missing:1},{budget:-1},{visits:2},{baseline:1},{total:43000},
+    {items:Array(26).fill(basket.items[0])},{priority:"other"},{items:[{name:"a"}]}]){
+    assert.equal((await api.post({provider:"openai",basket:{...basket,...invalid}})).status,400);
+  }
+  assert.equal(api.calls.length,0);
+  for(const value of [{index:9,guidance:"할인 확인"},{index:0,guidance:"900원 절약"},{index:0,guidance:"구매 보장"}]){
+    const worker=handler("purchase-advice",{output:completion(value)});
+    assert.equal((await worker.post({provider:"openai",basket})).status,502);
+  }
+});

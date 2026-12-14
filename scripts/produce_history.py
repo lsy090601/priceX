@@ -36,6 +36,8 @@ def aggregate(records):
 
     for (series, day), group in markets.items():
         # One vote per reporting market, round half up to whole won.
+        if len(day) == 8 and day.isdigit():  # The aT archive uses YYYYMMDD, including on Python 3.10.
+            day = f"{day[:4]}-{day[4:6]}-{day[6:]}"
         yield series, date.fromisoformat(day), (sum(group.values()) + len(group) // 2) // len(group)
 
 

@@ -26,7 +26,12 @@ export type PlanLine = {
   unitPrice: number | null;
   /** 개당 평균 가격 */
   averagePrice: number | null;
-  status: "store" | "average" | "no-store" | "no-price";
+  status: "store" | "average" | "no-store" | "no-price" | "field";
+  promotion?: string;
+  weekAgo?: number | null;
+  description?: string;
+  outlook?: ProductDetail["outlook"];
+  region?: "seoul";
 };
 
 export type Plan = {
@@ -64,7 +69,7 @@ function cheapest(
 
 /**
  * - 가공식품: 고른 종류의 판매점 중 가장 싼 곳
- * - 신선식품: 판매점별 가격이 없어서 평균 가격 기준
+ * - 전국 신선식품은 평균가, 서울 전용 상품은 서울시 조사 가격
  * 가격을 모르는 품목은 합계에서 빼고 따로 표시합니다.
  */
 export function computePlan(sources: PlanSource[], type: PlanStoreType): Plan {
@@ -86,7 +91,7 @@ export function computePlan(sources: PlanSource[], type: PlanStoreType): Plan {
         status: "no-price" as const,
       };
     }
-    if (item.kind === "produce") {
+    if (item.kind === "produce" && !detail.region) {
       return {
         ...base,
         storeName: null,
@@ -107,6 +112,7 @@ export function computePlan(sources: PlanSource[], type: PlanStoreType): Plan {
     }
     return {
       ...base,
+      inspectedAt: offer.inspectedAt ?? base.inspectedAt,
       storeName: displayStoreName(offer.storeName),
       unitPrice: offer.price,
       averagePrice: detail.price,
@@ -114,12 +120,16 @@ export function computePlan(sources: PlanSource[], type: PlanStoreType): Plan {
     };
   });
 
+  return sumPlan(lines);
+}
+
+export function sumPlan(lines: PlanLine[]): Plan {
   let total = 0;
   let baseline = 0;
   for (const line of lines) {
-    if (line.unitPrice === null || line.averagePrice === null) continue;
+    if (line.unitPrice === null) continue;
     total += line.unitPrice * line.quantity;
-    baseline += line.averagePrice * line.quantity;
+    baseline += (line.averagePrice ?? line.unitPrice) * line.quantity;
   }
   return { lines, total, baseline, savings: Math.max(baseline - total, 0) };
 }

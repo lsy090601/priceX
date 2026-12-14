@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProductThumb } from "@/components/product-thumb";
 import { Colors, FontFamily } from "@/constants/theme";
+import { searchSeoul } from "@/features/product/seoul";
 import { requireSupabase } from "@/lib/supabase/client";
 
 import { useAuth } from "@/features/auth/auth-provider";
@@ -25,6 +26,7 @@ const icons = {
 };
 
 type ProduceRow = {
+  marketCount?: number;
   item_name: string;
   variety_name: string;
   grade_name: string;
@@ -37,6 +39,7 @@ type ProduceRow = {
 
 // 참가격 가공식품: 판매점별 가격이 있다.
 type PackagedRow = {
+  marketCount?: number;
   product_name: string;
   inspected_at: string;
   store_count: number;
@@ -111,7 +114,7 @@ export default function SearchScreen() {
     const timer = setTimeout(async () => {
       const supabase = requireSupabase();
       // 신선식품과 가공식품을 같이 찾는다. 한쪽만 실패해도 나머지는 보여준다.
-      const [produce, packaged] = await Promise.allSettled([
+      const [produce, packaged, local] = await Promise.allSettled([
         supabase.rpc("search_produce_prices", {
           search_query: keyword,
           result_limit: 20,
@@ -120,6 +123,7 @@ export default function SearchScreen() {
           search_query: keyword,
           result_limit: 20,
         }),
+        searchSeoul(keyword),
       ]);
       const ok = <T,>(
         r: PromiseSettledResult<{ data: T | null; error: unknown }>,
@@ -129,9 +133,22 @@ export default function SearchScreen() {
           : null;
       const produceRows = ok<ProduceRow[]>(produce);
       const packagedRows = ok<PackagedRow[]>(packaged);
-      const failed = produceRows === null && packagedRows === null;
+      const extra: SearchResult[] = [];
+      if (local.status === "fulfilled") for (const d of local.value) {
+        if (d.kind === "produce" && !produceRows?.some(p => p.item_name === d.name)) {
+          const [, amount, unit] = /^(\d+(?:\.\d+)?)(.+)$/.exec(d.unitLabel ?? "") ?? [];
+          extra.push({ kind: d.kind, item_name: d.name, price: d.price, unit, unit_size: Number(amount),
+            change_pct_1w: null, inspected_at: d.inspectedAt, grade_name: "", variety_name: "",
+            marketCount: d.offers.length });
+        } else if (d.kind === "packaged" && !packagedRows?.some(p => p.product_name === d.name)) {
+          extra.push({ kind: d.kind, product_name: d.name, store_count: d.offers.length, average_price: d.price,
+            min_price: d.offers[0].price, inspected_at: d.inspectedAt, marketCount: d.offers.length });
+        }
+      }
+      const failed = produceRows === null && packagedRows === null && !extra.length;
       const rows: SearchResult[] = [
         ...(produceRows ?? []).map((r) => ({ kind: "produce" as const, ...r })),
+        ...extra,
         ...(packagedRows ?? []).map((r) => ({
           kind: "packaged" as const,
           ...r,
@@ -247,7 +264,7 @@ export default function SearchScreen() {
                     </View>
                   </View>
                   <Text style={styles.stale}>
-                    최저 {item.min_price.toLocaleString("ko-KR")}원 · 판매점{" "}
+                    {item.marketCount ? "서울시 · " : ""}최저 {item.min_price.toLocaleString("ko-KR")}원 · 판매점{" "}
                     {item.store_count}곳
                   </Text>
                   <Text style={styles.stale}>
@@ -282,6 +299,7 @@ export default function SearchScreen() {
                     </Text>
                   </View>
                 </View>
+                {!!item.marketCount && <Text style={styles.stale}>서울시 · 판매점 {item.marketCount}곳</Text>}
                 {(up || down) && (
                   <Text style={[styles.change, down && styles.changeDown]}>
                     {up ? "▲" : "▼"} {Math.abs(change)}%{" "}

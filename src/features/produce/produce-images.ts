@@ -52,6 +52,8 @@ const produceImages: Record<string, number> = {
   애호박: require("../../../assets/images/food/호박.png"),
   쥬키니: require("../../../assets/images/food/쥬키니.png"),
   생강: require("../../../assets/images/food/생강.png"),
+  청양고추: require("../../../assets/images/food/고추.png"),
+  꽈리고추: require("../../../assets/images/food/고추.png"),
   고추: require("../../../assets/images/food/고추.png"),
   고춧가루: require("../../../assets/images/food/고춧가루.png"),
   참외: require("../../../assets/images/food/참외.png"),

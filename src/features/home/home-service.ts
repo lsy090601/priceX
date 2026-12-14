@@ -4,6 +4,7 @@ import {
   loadPlanSources,
   pickItemsToAnalyze,
 } from "@/features/cart/plan";
+import { recentSurvey } from "@/features/cart/strategies";
 import { requireSupabase } from "@/lib/supabase/client";
 
 export type TodayPrice = {
@@ -83,7 +84,13 @@ export type CartSummary = {
 export async function fetchCartSummary(): Promise<CartSummary> {
   const items = pickItemsToAnalyze(await listCart());
   if (items.length === 0) return { itemCount: 0, excluded: 0, total: 0, savings: 0 };
-  const plan = computePlan(await loadPlanSources(items), "any");
+  const sources = await loadPlanSources(items);
+  const plan = computePlan(sources.map(source => {
+    const { detail } = source;
+    if (!detail) return source;
+    if (!recentSurvey(detail)) return { ...source, detail: null };
+    return source;
+  }), "any");
   const excluded = plan.lines.filter(line => line.unitPrice === null).length;
   return { itemCount: items.length, excluded, total: plan.total, savings: plan.savings };
 }

@@ -59,13 +59,13 @@ export default function HomeScreen() {
   );
 
   const aiText = !cart
-    ? "장바구니에 상품을 담으면 최적 구매 조합을 알려드려요"
+    ? "장바구니에 상품을 담으면 구매 방법을 알려드려요"
     : cart.itemCount === 0
-      ? "장바구니에 상품을 담으면 최적 구매 조합을 알려드려요"
+      ? "장바구니에 상품을 담으면 구매 방법을 알려드려요"
       : cart.excluded > 0
         ? cart.excluded === cart.itemCount ? "가격을 확인할 수 없어요" : `소계 ${won(cart.total)} · ${cart.excluded}개 품목 제외`
       : cart.savings > 0
-        ? `예상 지출 ${won(cart.total)}, 최대 ${won(cart.savings)} 절약 가능`
+        ? `품목별 조사 가격 ${won(cart.total)} · 평균보다 ${won(cart.savings)} 낮아요`
         : `예상 지출 ${won(cart.total)}`;
 
   return (
@@ -207,7 +207,7 @@ export default function HomeScreen() {
         <Pressable
           style={styles.aiCard}
           onPress={() =>
-            router.push(cart && cart.itemCount > 0 ? "/plan" : "/cart")
+            router.push("/cart")
           }
           accessibilityRole="button"
         >
@@ -220,7 +220,7 @@ export default function HomeScreen() {
             <View style={styles.aiHead}>
               <Text style={styles.aiTitle}>AI 장보기 추천</Text>
               <View style={styles.aiLink}>
-                <Text style={styles.aiLinkText}>최적 구매 조합 확인하기</Text>
+                <Text style={styles.aiLinkText}>장보기 조건 설정하기</Text>
                 <Image
                   source={icons.chevronGreen}
                   style={styles.chevron}

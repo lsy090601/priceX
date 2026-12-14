@@ -1,6 +1,7 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Image } from "expo-image";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { usePlanSession } from "@/features/cart/plan-session";
 import { useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -29,6 +30,14 @@ type Photo = { uri: string; base64: string };
  */
 export default function FieldPriceCameraScreen() {
   const insets = useSafeAreaInsets();
+  const { basketItem } = useLocalSearchParams<{ basketItem?: string }>();
+  const { setReading } = usePlanSession();
+  const manual = () => {
+    if (typeof basketItem === "string" && basketItem) {
+      setReading({ key: basketItem });
+      router.back();
+    } else router.replace("/field-price-manual");
+  };
   const cameraRef = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [ready, setReady] = useState(false);
@@ -63,7 +72,7 @@ export default function FieldPriceCameraScreen() {
       { text: "다시 찍기", onPress: () => setPhoto(null) },
       {
         text: "직접 등록하기",
-        onPress: () => router.replace("/field-price-manual"),
+        onPress: manual,
       },
     ]);
 
@@ -74,6 +83,11 @@ export default function FieldPriceCameraScreen() {
       const reading = await readPriceTag(photo.base64);
       if (!hasAnyValue(reading)) {
         failed("가격표에서 정보를 읽지 못했어요. 가격표가 잘 보이게 다시 찍어주세요.");
+        return;
+      }
+      if (typeof basketItem === "string" && basketItem) {
+        setReading({ key: basketItem, tag: reading });
+        router.back();
         return;
       }
       router.replace({
@@ -108,7 +122,7 @@ export default function FieldPriceCameraScreen() {
             <Pressable style={styles.permissionButton} onPress={requestPermission}>
               <Text style={styles.permissionButtonText}>카메라 허용하기</Text>
             </Pressable>
-            <Pressable onPress={() => router.replace("/field-price-manual")}>
+            <Pressable onPress={manual}>
               <Text style={styles.link}>직접 등록하기</Text>
             </Pressable>
           </View>

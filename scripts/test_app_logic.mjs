@@ -169,6 +169,7 @@ test("cart stops at 99 on screen and in storage", () => {
     "@/components/screen-header": {},
     "@/components/tab-bar": {},
     "@/features/cart/cart-service": cart,
+    "@/features/cart/conditions": {},
     "@/hooks/use-submit-guard": { useSubmitGuard: () => ({ submitting: false, run: task => task() }) },
     "../../../assets/images/cart/trash.svg": {},
     "../../../assets/images/cart/plus.svg": {},
@@ -306,4 +307,198 @@ test("camera sends JPEG to read-price-tag and handles unavailable service", asyn
   assert.equal((await api.readPriceTag("sample")).price, 1200);
   await assert.rejects(api.readPriceTag("sample"), /offline/);
   assert.equal(calls, 2);
+});
+
+// Price strategy and public survey regression fixtures.
+const storeTypes = load("product/store-type");
+const userLocations = load("product/locations", {
+  "../../../data/seoul_locations.json": JSON.parse(fs.readFileSync(new URL("../data/seoul_locations.json", import.meta.url))),
+});
+const planModule = load("cart/plan", {
+  "@/features/product/product-service": {}, "@/features/product/store-type": storeTypes,
+});
+const forecastHelper = load("forecast/produce-forecast");
+const planner = load("cart/strategies", {
+  "@/features/product/store-type": storeTypes, "@/features/product/locations": userLocations,
+  "@/features/forecast/produce-forecast": forecastHelper, "./plan": planModule,
+});
+const seoulBundle = JSON.parse(fs.readFileSync(new URL("../data/seoul_retail.json", import.meta.url)));
+const seoulPublic = load("product/seoul", {
+  "../../../data/seoul_catalog.json": JSON.parse(fs.readFileSync(new URL("../data/seoul_catalog.json", import.meta.url))),
+  "../../../data/seoul_retail.json": seoulBundle,
+  "@/features/forecast/produce-forecast": forecastHelper, "@/lib/supabase/client": {},
+});
+const day = "2026-12-14";
+const { defaults, recommend, localKey, budgetFocus } = planner;
+const planFor = (rows, choices = {}, field = {}) => recommend(rows, { ...defaults, ...choices }, field, day);
+function fixtureProduct(id, productName, price, prices, quantity=1) {
+  const kind = prices ? "packaged" : "produce";
+  const offers = (prices || []).flatMap((v,i) => v ? [{
+    storeName: "매장" + i, price:v, storeType: i === 0 ? "market" : "mart",
+  }] : []);
+  return {item:{ id, kind, productName, quantity }, detail:{ price, kind, unitLabel:prices ? null : "10개",
+    offers, inspectedAt:prices ? "2026-11-20" : "2026-12-01" }, local:null};
+}
+const original = [
+  fixtureProduct(1, "사과", 18202, null, 2),
+  fixtureProduct(2, "감귤", 3642, null),
+  fixtureProduct(3, "신라면(5개입)", 4203, [4150,4256]),
+];
+
+test("the original cart has one store price and a 53 won average gap, not travel savings", () => {
+  const result = planFor(original);
+  assert.deepEqual([result.best.total,result.best.baseline,result.best.savings],[44196,44249,53]);
+  assert.deepEqual([result.options.length,result.compared,result.unassigned],[1,1,2]);
+  const target = budgetFocus(result.best,40000);
+  assert.deepEqual([target.line.productName,target.limit,target.share],["사과",16104,82]);
+  const updated = planFor(original,{ budget:40000 },{[localKey(target.line)]:15900});
+  assert.equal(updated.best.total,39592);
+  assert.equal(updated.best.lines[0].status,"field");
+  assert.equal(budgetFocus(updated.best,40000),null);
+  assert.equal(budgetFocus(result.best,1000).limit,null);
+});
+
+test("rank all one and two store plans against the same basket and enforce limits", () => {
+  const rows = [fixtureProduct(1,"A",5000,[2000,4000,6000],2),
+    fixtureProduct(2,"B",5000,[7000,1000,6500]),fixtureProduct(3,"C",4000,[6000,2100,1000])];
+  const result=planFor(rows);
+  assert.deepEqual(result.options.map(p=>[p.visits,p.total]),[[1,11100],[2,7100],[3,6000]]);
+  assert.equal(result.best.total,7100);
+  assert.equal(planFor(rows,{priority:"price"}).best.total,6000);
+  assert.equal(planFor(rows,{priority:"simple"}).best.total,11100);
+  assert.equal(planFor(rows,{limit:1}).best.total,11100);
+  assert.equal(planFor(rows,{limit:2,priority:"price"}).best.total,7100);
+  assert.equal(planFor(rows,{limit:2,priority:"simple",budget:8000}).best.total,7100);
+  assert.equal(planFor(rows,{budget:6100}).best.total,6000);
+  assert.equal(planFor(rows,{threshold:5000}).best.visits,1);
+  assert.equal(planFor(rows,{store:"매장1"}).best.total,11100);
+  assert.equal(planFor(rows,{type:"market"}).best.total,17000);
+});
+
+test("missing prices, non-overlapping stores, expired surveys and equal minima stay honest", () => {
+  const rows = [fixtureProduct(1,"a",1000,[1000,null]),fixtureProduct(2,"b",2000,[null,2000])];
+  assert.equal(planFor(rows,{limit:1}).best,null);
+  assert.equal(planFor(rows,{limit:2}).best.total,3000);
+  const partial=planFor(rows,{type:"market"});
+  assert.equal(partial.missing,1);
+  assert.equal(budgetFocus(partial.best,300),null);
+  const old = fixtureProduct(4,"망고",2500,null);
+  old.detail.inspectedAt = "2025-09-01";
+  assert.equal(planFor([old]).checked,0);
+  assert.equal(planFor([fixtureProduct(1,"a",1500,[1000,1000]),rows[1]]).best.visits,1);
+  assert.equal(planFor(original,{type:"convenience"}).missing,1);
+});
+
+test("compare optimizer with a brute force oracle on varying prices, gaps and quantities", () => {
+  let seed = 14;
+  const random = () => (seed = (seed*48271) % 2147483647);
+  for(let j=0;j<100;j++){
+    const basket=Array.from({length:5},(_,i)=>fixtureProduct(i,String(i),5,
+      Array.from({length:6},(_,s)=>s===i ? 5 : random()%9),random()%4+1));
+    const candidates=Array.from({length:6},(_,i)=>"매장"+i);
+    const cost = names => basket.reduce((n, r) => n+r.item.quantity*Math.min(...r.detail.offers
+      .filter(o=>names.includes(o.storeName)).map(o=>o.price)),0);
+    const opt = limit => planFor(basket,{limit,priority:"price"}).best?.total ?? Infinity;
+    assert.equal(opt(1),Math.min(...candidates.map(n=>cost([n]))));
+    assert.equal(opt(2),Math.min(...candidates.flatMap(a=>candidates.map(b=>cost([a,b])))));
+    assert.equal(opt(0),cost(candidates));
+  }
+});
+
+test("Seoul snapshot links real comparable packs; district and distance filters exclude unknowns", () => {
+  const market = original.map(({item}) => {
+    const local=seoulPublic.seoulDetail(seoulBundle,item.kind,item.productName,day);
+    assert.ok(local && local.offers.length>50);
+    assert.equal(seoulPublic.seoulDetail(seoulBundle,item.kind,item.productName,"2027-02-02"),null);
+    return {item,detail:null,local};
+  });
+  assert.ok(market[0].local.offers.every(o=>o.price%10===0));
+  assert.equal(seoulPublic.seoulDetail(seoulBundle,"packaged","신라면(1개입)",day),null);
+  const city=planFor(market,{district:"서울"});
+  assert.equal(city.compared,3);
+  assert.equal(city.missing,0);
+  assert.ok(city.options.some(p=>p.visits===1));
+  const district=planFor(market,{district:"관악구"});
+  assert.ok(district.best.stores.every(name=>name.startsWith("관악구 ")));
+  const anchor = market[0].local.offers.find(o=>userLocations.address(o.storeName)).storeName;
+  const nearby=planFor(market,{district:"서울",anchor,radius:1000});
+  assert.ok(nearby.best.stores.length);
+  assert.ok(nearby.best.stores.every(n=>userLocations.distance(anchor,n)<=1000));
+  assert.equal(userLocations.distance(anchor,"unknown"),null);
+  assert.equal(planFor(market,{district:"서울",anchor:"unknown"}).checked,0);
+  console.log("Seoul real survey, prices by visit count",city.options.map(p=>[p.visits,p.total]));
+});
+
+test("AI receives item-specific facts and validated choices but no IDs, branches or coordinates", async () => {
+  let sent;
+  const ai = load("advice/basket-analysis",{
+    "@/features/cart/strategies": planner, "@/lib/supabase/client":{requireSupabase:()=>({functions:{invoke:async(_,init)=>{
+      sent=init.body;
+      return {data:{provider:"openai",strategy:{index:0,guidance:"현장 가격을 비교해 보세요."}}};
+    }}})},
+  });
+  const p={...defaults,budget:40000};
+  const result=planFor(original,p);
+  const a=ai.describeBasket(result.best,result.options,p);
+  assert.match(a.fixed,/16,104/);
+  assert.ok((await ai.analyzeBasket(a.facts,new AbortController().signal)).action);
+  assert.equal(sent.basket.items[0].name,"사과");
+  assert.doesNotMatch(JSON.stringify(sent),/매장0|storeName|address|coordinate|account|userId/);
+  const mixed=planFor(original,{type:"market",store:"다른곳"});
+  assert.equal(await ai.analyzeBasket(ai.describeBasket(mixed.best,mixed.options,p).facts,new AbortController().signal),null);
+});
+
+test("timing respects immediate needs and low confidence", () => {
+  const item={kind:"packaged",status:"store",unitPrice:1200,outlook:{direction:"down",confidence:"medium"}};
+  assert.match(planner.timing(item,"today"),/오늘/);
+  assert.match(planner.timing(item,"flexible"),/재확인/);
+  item.outlook.confidence="low";
+  assert.match(planner.timing(item,"flexible"),/낮음/);
+  assert.match(planner.timing({...item,outlook:null},"week"),/방문/);
+});
+
+test("never prefill a different unit, product name or ambiguous multi-pack from a price tag", () => {
+  const matches = (name, unitLabel, tagName, amount, unit) => planner.matchesPriceTag(
+    {productName:name,unitLabel}, {name:tagName,amount,unit,price:1500});
+  assert.equal(matches("사과","10개","사과",10,"개"),true);
+  assert.equal(matches("사과","10개","사과",1,"개"),false);
+  assert.equal(matches("사과","10개","사",10,"개"),false);
+  assert.equal(matches("우유(500ml)",null,"우유",500,"ml"),true);
+  assert.equal(matches("우유(1500ml)",null,"우유",500,"ml"),false);
+  assert.equal(matches("과자(15g)",null,"과자",5,"g"),false);
+  assert.equal(matches("두부(200g 2개입)",null,"두부",200,"g"),false);
+  assert.equal(matches("신라면(5개입)",null,"신라면",5,"개"),true);
+});
+
+test("field prices restore missing packs without fabricating a comparison or sending partial AI data", async () => {
+  const missing = [{item:{ id:9, kind:"packaged", productName:"우유(1L)", quantity:2 }, detail:null, local:null}];
+  const before = planFor(missing);
+  const key = localKey(before.best.lines[0]);
+  const after = planFor(missing,{},{[key]:2300});
+  assert.equal(after.checked,1);
+  assert.equal(after.best.total,4600);
+  assert.equal(after.best.lines[0].averagePrice,null);
+  let called=false;
+  const service=load("advice/basket-analysis",{
+    "@/features/cart/strategies":planner, "@/lib/supabase/client":{requireSupabase(){called=true}},
+  });
+  const {facts}=service.describeBasket(after.best,after.options,defaults);
+  await service.analyzeBasket(facts,new AbortController().signal);
+  assert.equal(called,false);
+});
+
+test("selected basket snapshot is respected even when forecasts are missing and cart has changed", async () => {
+  const {loadBasket} = load("cart/planner-data", {
+    "@/features/forecast/produce-forecast":forecastHelper,
+    "@/lib/supabase/client": {requireSupabase:()=>({rpc:async()=>{throw Error("offline")}})},
+    "@/features/product/seoul": {loadSeoul:async()=>seoulBundle,
+      seoulDetail:(round,kind,name)=>seoulPublic.seoulDetail(round,kind,name,day)},
+    "./cart-service":{listCart:async()=>{throw Error("must use original selection")}},
+    "./plan":{loadPlanSources:async items=>items.map(item=>original.find(src=>item.id===src.item.id))},
+  });
+  const selected=await loadBasket([original[2].item]);
+  assert.equal(selected.length,1);
+  assert.equal(selected[0].item.productName,"신라면(5개입)");
+  assert.ok(selected[0].local.offers.length > 0);
+  assert.equal(planFor(selected).best.total,4150);
 });

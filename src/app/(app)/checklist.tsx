@@ -45,8 +45,8 @@ function groupItems(items: ChecklistItem[]): Group[] {
   if (produce.length > 0) {
     groups.push({
       key: "__produce",
-      title: "신선식품",
-      note: "판매점별 가격이 없어 평균 가격 기준이에요",
+      title: "구매처 미지정",
+      note: "조사 평균가 또는 현장 확인가",
       items: produce,
     });
   }
@@ -54,7 +54,7 @@ function groupItems(items: ChecklistItem[]): Group[] {
 }
 
 /**
- * 체크리스트(장보기 리스트) — AI 장보기 추천에서 “결정하기”를 누르면 여기에 담깁니다.
+ * 체크리스트(장보기 리스트) — AI 장보기 추천에서 목록 저장을 확인하면 여기에 담깁니다.
  * 마트에서 하나씩 체크하며 장을 봅니다.
  */
 export default function ChecklistScreen() {
@@ -145,7 +145,7 @@ export default function ChecklistScreen() {
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>아직 장보기 리스트가 없어요</Text>
           <Text style={styles.emptyText}>
-            장바구니를 AI로 분석하고 ‘결정하기’를 누르면{"\n"}
+            장바구니를 분석하고 ‘리스트에 저장’을 누르면{"\n"}
             추천받은 구매 조합이 여기에 담겨요.
           </Text>
           <Pressable
@@ -185,6 +185,13 @@ export default function ChecklistScreen() {
                 <Text style={styles.groupTitle}>{group.title}</Text>
                 {group.note && <Text style={styles.groupNote}>{group.note}</Text>}
               </View>
+              {group.key !== "__produce" && (
+                <Pressable accessibilityRole="button" onPress={() => router.push({
+                  pathname: "/store-guide", params: { store: group.title, items: group.items.map(i => i.productName).join(", ") },
+                })}>
+                  <Text style={{ color: Colors.primary, paddingVertical: 8 }}>지도에서 매장 확인  ↗</Text>
+                </Pressable>
+              )}
               {group.items.map((item) => (
                 <Pressable
                   key={item.id}
@@ -208,7 +215,7 @@ export default function ChecklistScreen() {
                     </Text>
                     {item.unitPrice !== null && (
                       <Text style={styles.unitPrice}>
-                        개당 {won(item.unitPrice)}
+                        {item.unitLabel || "상품 1개"}당 {won(item.unitPrice)}
                       </Text>
                     )}
                   </View>

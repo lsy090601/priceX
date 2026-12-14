@@ -12,9 +12,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { loadSeoul, seoulDetail, seoulSource } from "@/features/product/seoul";
 import { ProductThumb } from "@/components/product-thumb";
 import { ScreenHeader } from "@/components/screen-header";
 import { Colors, FontFamily } from "@/constants/theme";
+import { usePlanSession } from "@/features/cart/plan-session";
 import { addToCart } from "@/features/cart/cart-service";
 import { getProductPhoto } from "@/features/product/product-images";
 import {
@@ -55,6 +57,7 @@ function isStale(inspectedAt: string) {
  */
 export default function ProductScreen() {
   const insets = useSafeAreaInsets();
+  const { preferences, setPreferences } = usePlanSession();
   const params = useLocalSearchParams<{ kind?: string; name?: string }>();
   const kind = isProductKind(params.kind) ? params.kind : null;
   const name = typeof params.name === "string" ? params.name : "";
@@ -65,13 +68,23 @@ export default function ProductScreen() {
     detail: ProductDetail | null;
   } | null>(null);
   const [storeType, setStoreType] = useState<StoreType>("mart");
+  const [local, setLocal] = useState<ProductDetail | null>(null);
+  const [showSeoul, setShowSeoul] = useState(false);
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     if (!kind || !name) return;
     let cancelled = false;
+    void loadSeoul().then(round => {
+      if (!cancelled) setLocal(seoulDetail(round, kind, name));
+    });
     fetchProductDetail(kind, name)
-      .then((detail) => !cancelled && setResult({ key, detail }))
+      .then((detail) => {
+        if (cancelled) return;
+        setResult({ key, detail });
+        setStoreType(detail.offers[0]?.storeType ?? "mart");
+        setShowSeoul(false);
+      })
       .catch(() => !cancelled && setResult({ key, detail: null }));
     return () => {
       cancelled = true;
@@ -79,13 +92,18 @@ export default function ProductScreen() {
   }, [kind, name, key]);
 
   const loading = !!kind && !!name && result?.key !== key;
-  const detail = result?.key === key ? result.detail : null;
+  const original = result?.key === key ? result.detail : null;
+  const matching = original && local?.name === name && local.kind === kind && original.unitLabel === local.unitLabel ? local : null;
+  const detail = showSeoul && matching ? matching : original;
 
   const handleAdd = async () => {
     if (!detail || adding) return;
     setAdding(true);
     try {
       await addToCart(detail.kind, detail.name);
+      if (showSeoul && detail.region && !preferences.district) {
+        setPreferences({ ...preferences, district: "서울", type: "any", store: "", anchor: "" });
+      }
       router.push("/cart");
     } catch {
       Alert.alert("장바구니", "장바구니에 담지 못했어요. 잠시 후 다시 시도해주세요.");
@@ -112,6 +130,14 @@ export default function ProductScreen() {
         >
           <HeroImage name={detail.name} kind={detail.kind} />
 
+          {original && !original.region && matching && (
+            <Pressable style={styles.regionSwitch} accessibilityRole="button" onPress={() => {
+              setShowSeoul(v => !v);
+              setStoreType(!showSeoul ? matching.offers[0].storeType : original.offers[0]?.storeType ?? "mart");
+            }}>
+              <Text style={styles.regionText}>{showSeoul ? "전국 조사 가격 보기" : "서울 매장 " + matching.offers.length + "곳 가격 비교"}  →</Text>
+            </Pressable>
+          )}
           <View style={styles.info}>
             <View style={styles.infoTop}>
               <Text style={styles.name}>{detail.name}</Text>
@@ -124,8 +150,7 @@ export default function ProductScreen() {
               </View>
             </View>
             <Text style={styles.notice}>
-              표시된 가격은 평균 가격이며, 실제 가게의 가격과 차이가 있을 수
-              있어요.
+              {detail.region ? "서울시 조사 · " + detail.description + " · 실제 가격과 재고는 방문 전에 확인하세요." : "표시된 가격은 조사 평균이며 실제 매장 가격과 다를 수 있어요."}
             </Text>
             <Text style={styles.date}>
               {formatDate(detail.inspectedAt)} 기준
@@ -142,7 +167,7 @@ export default function ProductScreen() {
             <Text style={styles.addButtonText}>장바구니</Text>
           </Pressable>
 
-          <Pressable
+          {detail.region ? <Link style={styles.regionText} href={seoulSource}>서울 열린데이터광장 · 조사 출처 ↗</Link> : <Pressable
             style={styles.trendCard}
             onPress={() =>
               router.push({
@@ -163,9 +188,9 @@ export default function ProductScreen() {
                 확인해보세요!
               </Text>
             </View>
-          </Pressable>
+          </Pressable>}
 
-          {detail.kind === "packaged" ? (
+          {detail.offers.length ? (
             <Offers
               detail={detail}
               storeType={storeType}
@@ -173,8 +198,7 @@ export default function ProductScreen() {
             />
           ) : (
             <Text style={styles.noOffers}>
-              신선식품은 아직 매장별 가격 정보가 없어요. 현장 가격을
-              입력해주시면 함께 비교할 수 있어요.
+              {matching ? "전국 조사는 평균가만 제공해요. 위에서 서울 매장 가격을 비교해 보세요." : "이 규격은 매장별 조사가 없어요. 장보기 분석에서 현장 가격을 반영해 보세요."}
             </Text>
           )}
         </ScrollView>
@@ -243,20 +267,20 @@ function Offers({
   storeType: StoreType;
   onChangeType: (type: StoreType) => void;
 }) {
-  const offers = detail.offers
-    .filter((o) => o.storeType === storeType)
-    .slice(0, MAX_OFFERS);
+  const [count, setCount] = useState(MAX_OFFERS);
+  const list = detail.offers.filter(o => o.storeType === storeType);
+  const offers = list.slice(0, count);
 
   return (
     <View style={styles.offers}>
       <View style={styles.chips}>
-        {STORE_TYPES.map((type) => {
+        {STORE_TYPES.filter(t => !detail.region || t.key === "market" || t.key === "mart").map((type) => {
           const selected = type.key === storeType;
           return (
             <Pressable
               key={type.key}
               style={[styles.chip, selected && styles.chipSelected]}
-              onPress={() => onChangeType(type.key)}
+              onPress={() => { setCount(MAX_OFFERS); onChangeType(type.key); }}
               accessibilityState={{ selected }}
             >
               <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
@@ -289,6 +313,7 @@ function Offers({
                   {offer.isOnePlusOne ? " · 1+1" : offer.isDiscounted ? " · 할인" : ""}
                 </Text>
               </View>
+              {offer.inspectedAt && <Text style={styles.stale}>{offer.inspectedAt} 조사</Text>}
               {same ? (
                 <Text style={styles.stale}>평균과 같아요</Text>
               ) : (
@@ -307,6 +332,10 @@ function Offers({
           </View>
         );
       })}
+      {list.length > count && <Pressable style={styles.regionSwitch} accessibilityRole="button"
+        onPress={() => setCount(n => n + MAX_OFFERS)}>
+        <Text style={styles.regionText}>판매점 더 보기 · {count}/{list.length}곳</Text>
+      </Pressable>}
     </View>
   );
 }
@@ -314,6 +343,8 @@ function Offers({
 const BORDER = "#e5e5e5";
 
 const styles = StyleSheet.create({
+  regionSwitch: { backgroundColor: Colors.successBackground, padding: 14, borderRadius: 12 },
+  regionText: { color: Colors.primary, fontSize: 14, fontWeight: "600", textAlign: "center" },
   root: { flex: 1, backgroundColor: Colors.white },
   status: { marginTop: 40 },
   statusText: {
