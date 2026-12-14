@@ -13,7 +13,7 @@ type PackagedPhoto = {
 const normalize = (name: string) => name.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
 
 // Only use reviewed full product names. A brand match alone is insufficient.
-type ManufacturerPhoto = { manufacturer: string; page: string; uri: string };
+type ManufacturerPhoto = { manufacturer: string; page: `https://${string}`; uri: string };
 
 // Public product photos linked from the manufacturer's own product pages.
 const officialPhotos: [string, ManufacturerPhoto][] = [
