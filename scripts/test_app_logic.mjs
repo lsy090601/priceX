@@ -94,6 +94,13 @@ test("manufacturer photos preserve pack sizes and give the original source", () 
 test("Open Food Facts fallback identifies the precise product and contributor", () => {
   const photo = loadPhotos();
   for (const [name, code, contributor] of [
+    ["양조간장 501(500ml)", "8801005152235", "openfoodfacts-contributors"],
+    ["백설 쇠고기 다시다(300g)", "8801007240688", "openfoodfacts-contributors"],
+    ["오뚜기 옛날 볶음참깨(200g)", "8801045680422", "macrofactor"],
+    ["오뚜기 골드 마요네즈(500g)", "8801045141213", "prepperapp"],
+    ["오뚜기 고소한 참기름(320ml)", "8801045440408", "kiliweb"],
+    ["칸타타 프리미엄 라떼(275ml)", "8801056018948", "foodless"],
+    ["델몬트 오렌지(1.5L)", "8801056005481", "municorn-calorie-counter-app"],
     ["매일우유 오리지널(900ml)", "8801121772874", "macrofactor"],
     ["동원 양반 쇠고기죽(287.5g)", "8801047161608", "kiliweb"],
     ["동원 살코기참치(150g)", "8801047111849", "symtux"],

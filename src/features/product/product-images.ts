@@ -65,6 +65,34 @@ const officialPhotos: [string, ManufacturerPhoto][] = [
 const manufacturers = new Map(officialPhotos.map(([name, photo]) => [normalize(name), photo]));
 
 const packagedPhotos: ReadonlyMap<string, PackagedPhoto> = new Map<string, PackagedPhoto>([
+  ["양조간장 501(500ml)", {
+    source: { uri: "https://images.openfoodfacts.org/images/products/880/100/515/2235/front_fr.11.400.jpg" },
+    barcode: "8801005152235", contributor: "openfoodfacts-contributors",
+  }],
+  ["백설 쇠고기 다시다(300g)", {
+    source: { uri: "https://images.openfoodfacts.org/images/products/880/100/724/0688/front_en.3.400.jpg" },
+    barcode: "8801007240688", contributor: "openfoodfacts-contributors",
+  }],
+  ["오뚜기 옛날 볶음참깨(200g)", {
+    source: { uri: "https://images.openfoodfacts.org/images/products/880/104/568/0422/front_en.26.400.jpg" },
+    barcode: "8801045680422", contributor: "macrofactor",
+  }],
+  ["오뚜기 골드 마요네즈(500g)", {
+    source: { uri: "https://images.openfoodfacts.org/images/products/880/104/514/1213/front_en.3.400.jpg" },
+    barcode: "8801045141213", contributor: "prepperapp",
+  }],
+  ["오뚜기 고소한 참기름(320ml)", {
+    source: { uri: "https://images.openfoodfacts.org/images/products/880/104/544/0408/front_fr.11.400.jpg" },
+    barcode: "8801045440408", contributor: "kiliweb",
+  }],
+  ["칸타타 프리미엄 라떼(275ml)", {
+    source: { uri: "https://images.openfoodfacts.org/images/products/880/105/601/8948/front_en.4.400.jpg" },
+    barcode: "8801056018948", contributor: "foodless",
+  }],
+  ["델몬트 오렌지(1.5L)", {
+    source: { uri: "https://images.openfoodfacts.org/images/products/880/105/600/5481/front_en.3.400.jpg" },
+    barcode: "8801056005481", contributor: "municorn-calorie-counter-app",
+  }],
   ["매일우유 오리지널(900ml)", {
     source: { uri: "https://images.openfoodfacts.org/images/products/880/112/177/2874/front_en.3.400.jpg" },
     barcode: "8801121772874", contributor: "macrofactor",
