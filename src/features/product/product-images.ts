@@ -1,6 +1,6 @@
 import { getProduceImage } from "@/features/produce/produce-images";
 
-import { householdPhotos } from "./household-photos";
+import catalogPhotos from "./catalog-photos.json";
 import { ingredientPhotos } from "./ingredient-photos";
 import type { ProductKind } from "./product-service";
 
@@ -44,44 +44,53 @@ const packagedPhotos: ReadonlyMap<string, PackagedPhoto> = new Map([
   }],
 ]);
 
-// Keep short Korean names anchored so e.g. 무 does not match 무염버터.
-const groceryAliases: [RegExp, string][] = [
-  [/(?:이천쌀|오대쌀|해나루쌀|의성진쌀|쌀특등급|여주진상미|당찬진미특등급|금물쌀)$/, "쌀"],
-  [/숙성팥$/, "팥"],
-  [/현미$/, "현미"],
-  [/서리태$/, "콩"],
-  [/고춧가루(?:매운맛|순한맛)?$/, "고춧가루"],
-  [/볶음참깨$/, "참깨"],
-  [/(?:볶음|알)땅콩$/, "땅콩"],
-  [/파인애플(?:슬라이스)?$/, "파인애플"],
-  [/황도(?:슬라이스)?$/, "복숭아"],
-  [/단호박퓨레$/, "호박"],
-  [/^오징어$/, "물오징어"],
-  [/^(백색|자색|햇)양파$/, "양파"],
-  [/^(대봉감|홍시)$/, "감"],
-  [/^(흰쌀|백미쌀|햅쌀)$/, "쌀"],
-  [/^단호박$/, "호박"],
-  [/^(콩|대두)$/, "콩"],
-];
+// 한국소비자원 참가격 상품정보. Preserve brand, flavor, weight and pack count.
+const normalize = (name: string) => name.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+const localPacks = new Map(Array.from(packagedPhotos, ([name, pack]) => [normalize(name), pack]));
+const catalog = new Map(Object.entries(catalogPhotos).map(([name, file]) => [normalize(name), file]));
+const aliases = new Map([
+  ["새우깡", "농심새우깡(90g)"],
+  ["농심새우깡", "농심새우깡(90g)"],
+  ["새우깡(90g)", "농심새우깡(90g)"],
+  ["오뚜기옛날국수소면(900g)", "옛날국수소면(900g)"],
+]);
+
+// Only survey descriptions of loose foods may use a representative image.
+const looseFoods = new Set([
+  "소고기", "쇠고기등심", "쇠고기불고기", "돼지고기", "돼지고기삼겹살",
+  "닭고기", "계란", "조기", "바지락", "흰다리새우", "양송이버섯",
+]);
+const surveyDescriptions = new Set([
+  "송이", "단", "국산", "중량", "한우등심", "수입등심", "삼겹살", "육계", "특란",
+  "참조기", "수입냉동", "국산냉동", "국물용", "홍로", "홍옥", "캠벨", "월동",
+  "청상추", "호박고구마", "껍질있는감자", "껍질있는밤고구마", "껍질있는호박고구마",
+  "껍질있는망포장", "줄기없는무", "생물", "냉동", "흙당근", "흙대파", "깐마늘", "1+등급", "1등급",
+]);
 
 export function getProductPhoto(name: string, kind: ProductKind) {
-  const label = name.normalize("NFKC").trim();
+  const label = normalize(name);
   if (kind === "packaged") {
-    const packaged = packagedPhotos.get(label.replace(/\s*\(([^()]*)\)$/, (_, size: string) =>
-      "(" + size.replace(/\s/g, "") + ")"));
-    if (packaged) return { source: packaged.source, attribution: packaged };
+    const pack = localPacks.get(label);
+    if (pack) return { source: pack.source, attribution: pack };
+    const file = catalog.get(aliases.get(label) ?? label);
+    if (file) {
+      const uri = "https://www.price.go.kr/tprice/common/file/file_down.do?fileDirectory=/goodImgs/"
+        + "&addFileName=" + file + "&orgnFileName=image." + file.split(".").pop();
+      return { source: { uri }, attribution: { catalog: true } };
+    }
   }
 
-  const base = label.replace(/(?:\s*\([^()]*\))+$/, "").replace(/\s/g, "");
-  const source = getProduceImage(label);
+  const base = label.replace(/\([^()]*\)$/, "");
+  if (base !== label) {
+    const description = label.slice(base.length + 1, -1).replace(/,?\d+(?:\.\d+)?(?:~\d+(?:\.\d+)?)?k?g$/, "");
+    if (description && !surveyDescriptions.has(description) && !/^(생물|냉동|냉장|염장)[대중소]$/.test(description)) {
+      return undefined;
+    }
+  }
+  const source = getProduceImage(base === "오징어" ? "물오징어" : base);
   if (source !== undefined) return { source, attribution: undefined };
-
-  const alias = groceryAliases.find(([pattern]) => pattern.test(base))?.[1];
-  const related = alias && getProduceImage(alias);
-  if (related !== undefined) return { source: related, attribution: undefined };
-
-  const example = ingredientPhotos.find(photo => photo.match.test(base))
-    ?? (kind === "packaged" ? householdPhotos.find(photo => photo.match.test(base)) : undefined);
+  if (!looseFoods.has(base)) return undefined;
+  const example = ingredientPhotos.find(photo => photo.match.test(base));
   if (example) return { source: example.source, attribution: example.attribution };
   return undefined;
 }

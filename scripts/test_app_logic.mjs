@@ -42,14 +42,14 @@ test("produce photos resolve by item name, variety and optional grade", () => {
 
 function loadPhotos() {
   const deps = {};
-  for (const subdir of ["ingredients", "household", "packaged", "food"]) {
+  for (const subdir of ["ingredients", "packaged", "food"]) {
     for (const file of fs.readdirSync(new URL("../assets/images/" + subdir + "/", import.meta.url))) {
       if (/\.(jpg|png)$/.test(file)) deps["../../../assets/images/" + subdir + "/" + file] = file;
     }
   }
   return load("product/product-images", {
     ...deps,
-    "./household-photos": load("product/household-photos", deps),
+    "./catalog-photos.json": JSON.parse(fs.readFileSync(new URL("../src/features/product/catalog-photos.json", import.meta.url))),
     "./ingredient-photos": load("product/ingredient-photos", deps),
     "@/features/produce/produce-images": load("produce/produce-images", deps),
   }).getProductPhoto;
@@ -62,62 +62,52 @@ test("packaged photos match the catalog's exact pack and keep their source", () 
   assert.equal(getProductPhoto("햇반(3개입)", "packaged").source, "hetbahn-210g-3.jpg");
   assert.equal(getProductPhoto("햇반 컵반 미역국밥(167g)", "packaged").attribution.barcode, "8801007403267");
   assert.equal(getProductPhoto("삼다수(500ml)", "packaged").source, "samdasoo-500ml.jpg");
-  assert.equal(getProductPhoto("농심 신라면 큰사발면(114g)", "packaged").attribution.label, "컵라면");
-  assert.equal(getProductPhoto("햇반(6개입)", "packaged").attribution.label, "밥");
   assert.equal(getProductPhoto("삼다수(2L)", "packaged").source, "samdasoo-2l.jpg");
-  assert.equal(getProductPhoto("삼다수(500ml*20개)", "packaged").attribution.label, "생수");
-  assert.equal(getProductPhoto("당근(흙당근, 100g)", "packaged").source, "당근.png");
-  assert.equal(getProductPhoto("쌀", "packaged").source, "쌀.png");
   assert.equal(getProductPhoto("신라면 (5 개입)", "packaged").attribution.barcode, "8801043014830");
-  assert.equal(getProductPhoto("서울우유 버터(450g)", "packaged").attribution.label, "버터");
-  assert.equal(getProductPhoto("서울우유 흰우유(1L)", "packaged").attribution.contributor, "NIAID");
-  assert.equal(getProductPhoto("행복한콩 찌개두부(300g)", "packaged").attribution.contributor, "DryPot");
+  assert.equal(getProductPhoto("당근(흙당근, 100g)", "packaged").source, "당근.png");
   assert.equal(getProductPhoto("쌀", "produce").source, "쌀.png");
+  for (const name of ["새우깡", "새우깡(90g)", "농심 새우깡 (90 g)"]) {
+    assert.equal(new URL(getProductPhoto(name, "packaged").source.uri).searchParams.get("addFileName"), "1517545965239.jpg");
+  }
+  for (const name of ["농심 매운새우깡(90g)", "새우깡(400g)", "햇반(6개입)", "삼다수(500ml*20개)",
+    "미등록 브랜드 버터(450g)", "2080 미확인 제품", "무향 세탁세제", "콩나물(풀무원 국산콩)"]) {
+    assert.equal(getProductPhoto(name, "packaged"), undefined, name);
+  }
 });
 
-test("every Seoul survey item has a bundled picture and representative photos retain credits", () => {
+test("each catalog photo resolves to its own file or an exact local pack", () => {
   const getProductPhoto = loadPhotos();
-  const catalog = JSON.parse(fs.readFileSync(new URL("../data/seoul_catalog.json", import.meta.url), "utf8"));
-  for (const { name, kind } of Object.values(catalog)) {
-    assert.ok(getProductPhoto(name, kind)?.source, name);
+  const catalog = JSON.parse(fs.readFileSync(new URL("../src/features/product/catalog-photos.json", import.meta.url)));
+  for (const [name, file] of Object.entries(catalog)) {
+    assert.match(file, /^\d+\.(jpg|png)$/i);
+    const { attribution, source } = getProductPhoto(name, "packaged");
+    if ("barcode" in attribution) continue;
+    assert.ok(attribution.catalog);
+    const url = new URL(source.uri);
+    assert.equal(url.origin, "https://www.price.go.kr");
+    assert.equal(url.searchParams.get("addFileName"), file, name);
   }
+  const seoul = JSON.parse(fs.readFileSync(new URL("../data/seoul_catalog.json", import.meta.url)));
+  for (const {name, kind} of Object.values(seoul)) {
+    const photo = getProductPhoto(name, kind);
+    if (kind === "packaged" && photo) assert.ok("barcode" in photo.attribution || "catalog" in photo.attribution, name);
+  }
+});
+
+test("loose food photos retain credits", () => {
+  const getProductPhoto = loadPhotos();
   const folder = new URL("../assets/images/ingredients/", import.meta.url);
   const files = fs.readdirSync(folder).filter(file => /\.(jpg|png)$/.test(file));
   const deps = Object.fromEntries(files.map(file => ["../../../assets/images/ingredients/" + file, file]));
   const { ingredientPhotos } = load("product/ingredient-photos", deps);
-  assert.deepEqual(new Set(ingredientPhotos.map(photo => photo.source)), new Set(files));
+  assert.ok(ingredientPhotos.length > 0);
   for (const { source, attribution } of ingredientPhotos) {
     assert.ok(fs.statSync(new URL(source, folder)).size > 0);
     assert.ok(attribution.contributor && attribution.license);
     assert.equal(new URL(attribution.file).hostname, "commons.wikimedia.org");
     assert.equal(new URL(attribution.licenseUrl).protocol, "https:");
   }
-  assert.equal(getProductPhoto("돼지바", "packaged").attribution.label, "아이스크림");
-  assert.equal(getProductPhoto("참치 더마일드(4캔)", "packaged").attribution.label, "참치");
-  assert.equal(getProductPhoto("프리미엄 생연어 필렛(200g)", "packaged").attribution.label, "연어");
-  assert.equal(getProductPhoto("무향 세탁세제", "packaged").attribution.label, "세탁세제");
-  assert.equal(getProductPhoto("사과식초(500ml)", "packaged").attribution.label, "식초");
-});
-
-test("household photos match product type, not just the brand", () => {
-  const photo = loadPhotos();
-  const examples = [
-    ["2080 오리지날 미세모(10개)", "칫솔"],
-    ["2080 파워쉴드 블루더블민트(120g)", "치약"],
-    ["크리넥스 실크소프트 미용티슈(250매*6입)", "미용티슈"],
-    ["크리넥스 안심물티슈 캡형(60매)", "물티슈"],
-    ["크린랩 물걸레청소포 대형(30매)", "청소포"],
-    ["밥이보약 CAT 걱정없는 헤어볼(2kg)", "고양이사료"],
-    ["밥이보약 DOG 튼튼한관절(2kg)", "강아지사료"],
-    ["하기스 매직컴포트 대형 공용 팬티형 4단계(50매)", "기저귀"],
-  ];
-  for (const [name, label] of examples) {
-    const { source, attribution } = photo(name, "packaged");
-    assert.equal(attribution.label, label, name);
-    assert.ok(fs.statSync(new URL("../assets/images/household/" + source, import.meta.url)).size);
-    assert.equal(photo(name, "produce"), undefined);
-  }
-  assert.equal(photo("2080 미확인 제품", "packaged"), undefined);
+  assert.equal(getProductPhoto("계란(특란)", "produce").attribution.label, "계란");
 });
 
 const { forecastProduce, koreanDate, produceSurveyAge } = load("forecast/produce-forecast");

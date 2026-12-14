@@ -209,14 +209,19 @@ export default function ProductScreen() {
 
 function HeroImage({ name, kind }: { name: string; kind: ProductKind }) {
   const photo = getProductPhoto(name, kind);
-  if (!photo) {
-    return <View style={styles.hero}><ProductThumb name={name} kind={kind} size={100} /></View>;
+  const [failed, setFailed] = useState<string>();
+  const id = kind + ":" + name;
+  if (!photo || failed === id) {
+    return <View style={styles.hero}><Text>상품 사진 없음</Text></View>;
   }
   const isApple = kind === "produce" && name.trim() === "사과";
   return (
     <>
       <View style={styles.hero}>
         <Image
+          key={id}
+          cachePolicy="memory-disk"
+          onError={() => setFailed(id)}
           source={isApple ? require("../../../assets/images/final/apple-wide.png") : photo.source}
           style={isApple ? styles.apple : styles.heroImage}
           contentFit={isApple ? "cover" : "contain"}
@@ -224,7 +229,13 @@ function HeroImage({ name, kind }: { name: string; kind: ProductKind }) {
           accessible
         />
       </View>
-      {photo.attribution && ("file" in photo.attribution ? (
+      {photo.attribution && ("catalog" in photo.attribution ? (
+        <View style={styles.photoCredits}>
+          <Link href="https://www.price.go.kr/tprice/portal/pricenewsandtpriceintro/iteminfo/getItemList.do" style={styles.creditLink}>
+            상품 사진 · 한국소비자원 참가격
+          </Link>
+        </View>
+      ) : "file" in photo.attribution ? (
         <View style={styles.photoCredits}>
           <Link
             href={photo.attribution.file}
