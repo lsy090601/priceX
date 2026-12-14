@@ -229,7 +229,13 @@ function HeroImage({ name, kind }: { name: string; kind: ProductKind }) {
           accessible
         />
       </View>
-      {photo.attribution && ("catalog" in photo.attribution ? (
+      {photo.attribution && ("manufacturer" in photo.attribution ? (
+        <View style={styles.photoCredits}>
+          <Link href={photo.attribution.page} style={styles.creditLink}>
+            상품 사진 · {photo.attribution.manufacturer}
+          </Link>
+        </View>
+      ) : "catalog" in photo.attribution ? (
         <View style={styles.photoCredits}>
           <Link href="https://www.price.go.kr/tprice/portal/pricenewsandtpriceintro/iteminfo/getItemList.do" style={styles.creditLink}>
             상품 사진 · 한국소비자원 참가격

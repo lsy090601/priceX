@@ -59,7 +59,7 @@ test("packaged photos match the catalog's exact pack and keep their source", () 
   const getProductPhoto = loadPhotos();
   assert.equal(getProductPhoto("신라면(5개입)", "packaged").attribution.barcode, "8801043014830");
   assert.equal(getProductPhoto(" 햇반(210g) ", "packaged").source, "hetbahn-210g.jpg");
-  assert.equal(getProductPhoto("햇반(3개입)", "packaged").source, "hetbahn-210g-3.jpg");
+  assert.match(getProductPhoto("햇반(3개입)", "packaged").source.uri, /1517536307562\.PNG/);
   assert.equal(getProductPhoto("햇반 컵반 미역국밥(167g)", "packaged").attribution.barcode, "8801007403267");
   assert.equal(getProductPhoto("삼다수(500ml)", "packaged").source, "samdasoo-500ml.jpg");
   assert.equal(getProductPhoto("삼다수(2L)", "packaged").source, "samdasoo-2l.jpg");
@@ -73,6 +73,37 @@ test("packaged photos match the catalog's exact pack and keep their source", () 
     "미등록 브랜드 버터(450g)", "2080 미확인 제품", "무향 세탁세제", "콩나물(풀무원 국산콩)"]) {
     assert.equal(getProductPhoto(name, "packaged"), undefined, name);
   }
+});
+
+test("manufacturer photos preserve pack sizes and give the original source", () => {
+  const photo = loadPhotos();
+  for (const [grams, file] of [[180, "101_2"], [270, "102_3"], [360, "103_3"]]) {
+    const { source, attribution } = photo("서울우유 체다슬라이스치즈(" + grams + "g)", "packaged");
+    assert.equal(new URL(source.uri).pathname, "/Product_Data/pimages/v_" + file + ".jpg");
+    assert.equal(attribution.manufacturer, "서울우유");
+  }
+  assert.equal(photo("서울우유 체다슬라이스치즈(200g)", "packaged"), undefined);
+  assert.equal(photo("해태 오예스(12개입)", "packaged").attribution.manufacturer, "해태제과");
+  const dog = photo("밥이보약 DOG 튼튼한관절(2kg)", "packaged");
+  const cat = photo("밥이보약 CAT 걱정없는 헤어볼(2kg)", "packaged");
+  assert.notEqual(dog.source.uri, cat.source.uri);
+  assert.equal(photo("달콤한 베지밀 비(24팩)", "packaged"), undefined);
+  assert.equal(photo("해태 오예스 쿠키앤크림(12개입)", "packaged"), undefined);
+});
+
+test("Open Food Facts fallback identifies the precise product and contributor", () => {
+  const photo = loadPhotos();
+  for (const [name, code, contributor] of [
+    ["매일우유 오리지널(900ml)", "8801121772874", "macrofactor"],
+    ["동원 양반 쇠고기죽(287.5g)", "8801047161608", "kiliweb"],
+    ["동원 살코기참치(150g)", "8801047111849", "symtux"],
+  ]) {
+    const { source, attribution } = photo(name, "packaged");
+    assert.equal(attribution.barcode, code);
+    assert.equal(attribution.contributor, contributor);
+    assert.ok(source.uri.replaceAll("/", "").includes(code));
+  }
+  assert.equal(photo("동원참치 라이트스탠다드(4캔)", "packaged"), undefined);
 });
 
 test("each catalog photo resolves to its own file or an exact local pack", () => {
@@ -90,7 +121,7 @@ test("each catalog photo resolves to its own file or an exact local pack", () =>
   const seoul = JSON.parse(fs.readFileSync(new URL("../data/seoul_catalog.json", import.meta.url)));
   for (const {name, kind} of Object.values(seoul)) {
     const photo = getProductPhoto(name, kind);
-    if (kind === "packaged" && photo) assert.ok("barcode" in photo.attribution || "catalog" in photo.attribution, name);
+    if (kind === "packaged" && photo) assert.ok("manufacturer" in photo.attribution || "barcode" in photo.attribution || "catalog" in photo.attribution, name);
   }
 });
 
