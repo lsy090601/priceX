@@ -101,10 +101,24 @@ const produceImages: Record<string, number> = {
   얼갈이배추: require("../../../assets/images/food/배추.png"),
 };
 
-/** 사진이 없는 품목이면 undefined 를 돌려줍니다. */
+// 품목 전체를 비교합니다. "무"가 "무염버터"에 매칭되면 안 됩니다.
+const aliases = new Map([
+  ["깐마늘", "마늘"], ["통마늘", "마늘"], ["흙당근", "당근"],
+  ["세척당근", "당근"], ["흙대파", "대파"], ["깐대파", "대파"],
+  ["햇양파", "양파"], ["적양파", "양파"], ["햇감자", "감자"],
+  ["밤고구마", "고구마"], ["호박고구마", "고구마"], ["꿀고구마", "고구마"],
+  ["브로컬리", "브로콜리"], ["쥬키니호박", "쥬키니"],
+  ["주키니호박", "쥬키니"], ["주키니", "쥬키니"], ["청상추", "상추"],
+  ["적상추", "상추"], ["청포도", "포도"], ["샤인머스캣", "포도"],
+  ["대추방울토마토", "방울토마토"], ["골드키위", "키위"], ["그린키위", "키위"],
+  ["귤", "감귤"], ["백미", "쌀"], ["생물오징어", "물오징어"],
+]);
+
 export function getProduceImage(itemName: string): number | undefined {
-  const key = itemName.trim();
+  const key = itemName.normalize("NFKC").replace(/\s+/g, "");
   if (Object.prototype.hasOwnProperty.call(produceImages, key)) return produceImages[key];
-  const base = key.replace(/\s*\([^()]*\)$/, "").trim();
-  return Object.prototype.hasOwnProperty.call(produceImages, base) ? produceImages[base] : undefined;
+  const base = key.replace(/(?:\([^()]*\)|\[[^\]]*\])+$/, "")
+    .replace(/\d+(?:\.\d+)?(?:kg|g|개|봉|망|포기|단|마리)$/i, "");
+  const name = aliases.get(base) ?? base;
+  return Object.prototype.hasOwnProperty.call(produceImages, name) ? produceImages[name] : undefined;
 }

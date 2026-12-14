@@ -209,6 +209,11 @@ export default function ProductScreen() {
 
 function HeroImage({ name, kind }: { name: string; kind: ProductKind }) {
   const photo = getProductPhoto(name, kind);
+  const [failed, setFailed] = useState<string>();
+  const uri = typeof photo?.source === "object" ? photo.source.uri : undefined;
+  if (uri && failed === uri) {
+    return <View style={styles.hero}><Text>대표 사진을 불러올 수 없어요.</Text></View>;
+  }
   if (!photo) {
     return <View style={styles.hero}><ProductThumb name={name} kind={kind} size={100} /></View>;
   }
@@ -220,11 +225,27 @@ function HeroImage({ name, kind }: { name: string; kind: ProductKind }) {
           source={isApple ? require("../../../assets/images/final/apple-wide.png") : photo.source}
           style={isApple ? styles.apple : styles.heroImage}
           contentFit={isApple ? "cover" : "contain"}
-          accessibilityLabel={name}
+          onError={uri ? () => setFailed(uri) : undefined}
+          accessibilityLabel={uri ? name + " 대표 이미지" : name}
           accessible
         />
       </View>
-      {photo.attribution && (
+      {photo.attribution && ("file" in photo.attribution ? (
+        <View style={styles.photoCredits}>
+          <Link
+            href={`https://commons.wikimedia.org/wiki/File:${photo.attribution.file}`}
+            style={styles.creditLink}
+          >
+            대표 사진 · {photo.attribution.contributor} / Wikimedia Commons
+          </Link>
+          <Link
+            href={`https://creativecommons.org/licenses/${photo.attribution.path}/`}
+            style={styles.creditLink}
+          >
+            {photo.attribution.license}
+          </Link>
+        </View>
+      ) : (
         <View style={styles.photoCredits}>
           <Link
             href={`https://world.openfoodfacts.org/product/${photo.attribution.barcode}`}
@@ -239,7 +260,7 @@ function HeroImage({ name, kind }: { name: string; kind: ProductKind }) {
             CC BY-SA 3.0
           </Link>
         </View>
-      )}
+      ))}
     </>
   );
 }

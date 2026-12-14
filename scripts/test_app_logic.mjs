@@ -34,6 +34,9 @@ test("produce photos resolve by item name, variety and optional grade", () => {
   assert.equal(getProduceImage("애호박"), "호박.png");
   assert.equal(getProduceImage("쥬키니"), "쥬키니.png");
   assert.equal(getProduceImage(" 고등어 (국산) "), "고등어.png");
+  assert.equal(getProduceImage("깐 마늘(국산) (100g)"), "마늘.png");
+  assert.equal(getProduceImage("청양 고추 100g"), "고추.png");
+  assert.equal(getProduceImage("사과식초"), undefined);
   assert.equal(getProduceImage("미등록 품목"), undefined);
 });
 
@@ -43,7 +46,7 @@ test("packaged photos match the catalog's exact pack and keep their source", () 
   const deps = Object.fromEntries(photos.map(file => [`../../../assets/images/packaged/${file}`, file]));
   const { getProductPhoto } = load("product/product-images", {
     ...deps,
-    "@/features/produce/produce-images": { getProduceImage: name => name === "쌀" ? "쌀.png" : undefined },
+    "@/features/produce/produce-images": { getProduceImage: name => name === "쌀" ? "쌀.png" : name === "당근(흙당근, 100g)" ? "당근.png" : undefined },
   });
 
   assert.equal(getProductPhoto("신라면(5개입)", "packaged").attribution.barcode, "8801043014830");
@@ -55,7 +58,12 @@ test("packaged photos match the catalog's exact pack and keep their source", () 
   assert.equal(getProductPhoto("햇반(6개입)", "packaged"), undefined);
   assert.equal(getProductPhoto("삼다수(2L)", "packaged").source, "samdasoo-2l.jpg");
   assert.equal(getProductPhoto("삼다수(500ml*20개)", "packaged"), undefined);
+  assert.equal(getProductPhoto("당근(흙당근, 100g)", "packaged").source, "당근.png");
   assert.equal(getProductPhoto("쌀", "packaged"), undefined);
+  assert.equal(getProductPhoto("신라면 (5 개입)", "packaged").attribution.barcode, "8801043014830");
+  assert.equal(getProductPhoto("서울우유 버터(450g)", "packaged"), undefined);
+  assert.equal(getProductPhoto("서울우유 흰우유(1L)", "packaged").attribution.contributor, "NIAID");
+  assert.equal(getProductPhoto("행복한콩 찌개두부(300g)", "packaged").attribution.contributor, "DryPot");
   assert.equal(getProductPhoto("쌀", "produce").source, "쌀.png");
 });
 
