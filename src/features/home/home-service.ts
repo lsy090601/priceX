@@ -39,7 +39,7 @@ const CANDIDATES = [
   "깻잎",
 ];
 const MAX_ITEMS = 10;
-const STALE_DAYS = 14;
+const STALE_DAYS = 30;
 
 type ProduceRow = {
   item_name: string;
